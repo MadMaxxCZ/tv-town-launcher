@@ -57,7 +57,7 @@ final class KodiLibrary {
 
     private static boolean plainFile(String file) {
         String f = file.trim().toLowerCase(Locale.ROOT);
-        return (f.startsWith("/") || f.startsWith("smb://") || f.startsWith("nfs://")) && !f.endsWith(".strm");
+        return (f.startsWith("/") || f.startsWith("smb://") || f.startsWith("nfs://"));
     }
 
     static List<Movie> parse(JSONObject result) {
