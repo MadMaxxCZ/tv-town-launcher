@@ -357,6 +357,7 @@ final class Catalog {
             case "fr": j.countries = new String[]{"FR", "BE"}; break;
             case "de": j.countries = new String[]{"DE", "AT"}; break;
             case "it": j.countries = new String[]{"IT"}; break;
+            case "cs": j.countries = new String[]{"CZ"}; break;
             case "pt": j.countries = new String[]{"BR", "PT"}; break;
             default:
         }

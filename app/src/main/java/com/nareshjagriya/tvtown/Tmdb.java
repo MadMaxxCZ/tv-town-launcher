@@ -44,7 +44,7 @@ final class Tmdb {
             {"Bengali", "bn"}};
     static final String[][] GLOBAL_LANGUAGES = {{"All", ""}, {"English", "en"}, {"Spanish", "es"}, {"French", "fr"},
             {"Korean", "ko"}, {"Japanese", "ja"}, {"German", "de"}, {"Italian", "it"}, {"Portuguese", "pt"},
-            {"Chinese", "zh"}, {"Hindi", "hi"}};
+            {"Chinese", "zh"}, {"Hindi", "hi"}, {"Czech", "cs"}};
 
     /** Discover's language list for the content style. */
     static String[][] languages() {

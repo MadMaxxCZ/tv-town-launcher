@@ -140,7 +140,7 @@ final class Style {
     // language I follow", and the languages ticked first on the Random lists.
 
     /** The choices, as TMDB language codes; the first one in each is the viewer's main language. */
-    static final String[][] MY_LANGUAGES = {{"en"}, {"hi", "en"}, {"hi", "en", "mr"}, {"hi", "en", "gu"}, {"hi", "en", "pa"},
+    static final String[][] MY_LANGUAGES = {{"en"}, {"cs", "en"}, {"hi", "en"}, {"hi", "en", "mr"}, {"hi", "en", "gu"}, {"hi", "en", "pa"},
             {"hi", "en", "bn"}, {"ta", "en"}, {"te", "en"}, {"ml", "en"}, {"kn", "en"}, {"es", "en"}, {"fr", "en"},
             {"de", "en"}, {"pt", "en"}, {"it", "en"}, {"ko", "en"}, {"ja", "en"}};
     private static final String PREF_MY_LANGS = "my_languages";
