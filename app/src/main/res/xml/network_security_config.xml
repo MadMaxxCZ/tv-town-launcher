@@ -6,4 +6,8 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Kodi on this same TV speaks plain HTTP; allowed to the TV itself only. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
 </network-security-config>
