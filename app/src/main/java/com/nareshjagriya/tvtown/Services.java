@@ -42,14 +42,18 @@ final class Services {
     static final Service PARAMOUNT = new Service("paramount", "Paramount+", "com.cbs.ott", "Paramount Plus",
             "Paramount Plus Premium", "Paramount Plus Essential", "Paramount+ with Showtime");
 
+    static final Service SKYSHOWTIME = new Service("skyshowtime", "SkyShowtime", "com.skyshowtime.skyshowtime.google",
+            "SkyShowtime");
+
     /** Every service TV Town knows, in row order. */
-    static final Service[] STREAMING = {NETFLIX, PRIME, HOTSTAR, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT, ZEE5, SONYLIV};
+    static final Service[] STREAMING = {NETFLIX, PRIME, HOTSTAR, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT, SKYSHOWTIME, ZEE5, SONYLIV};
 
     /** The services of the streaming country, in row order for Discover and New this week. */
     static List<Service> streaming() {
         switch (Style.country()) {
             case "IN": return java.util.Arrays.asList(NETFLIX, PRIME, HOTSTAR, APPLE, ZEE5, SONYLIV);
             case "US": return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT);
+            case "CZ": return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, SKYSHOWTIME, APPLE);
             default: return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, APPLE, PARAMOUNT);
         }
     }

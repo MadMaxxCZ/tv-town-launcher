@@ -25,7 +25,7 @@ final class Style {
     static final String[][] COUNTRIES = {{"IN", "India"}, {"US", "United States"}, {"GB", "United Kingdom"},
             {"CA", "Canada"}, {"AU", "Australia"}, {"NZ", "New Zealand"}, {"IE", "Ireland"}, {"AE", "UAE"},
             {"SG", "Singapore"}, {"DE", "Germany"}, {"FR", "France"}, {"ES", "Spain"}, {"IT", "Italy"},
-            {"NL", "Netherlands"}};
+            {"NL", "Netherlands"}, {"CZ", "Czechia"}};
 
     private static final String PREF_STYLE = "content_style", PREF_COUNTRY = "stream_country";
 
@@ -131,6 +131,7 @@ final class Style {
     static String autoCountry() {
         String tz = TimeZone.getDefault().getID();
         if ("Asia/Kolkata".equals(tz) || "Asia/Calcutta".equals(tz)) return "IN";
+        if ("Europe/Prague".equals(tz)) return "CZ";   // TVs here often run in English too
         String c = Locale.getDefault().getCountry();
         return c != null && c.matches("[A-Z]{2}") ? c : "US";
     }

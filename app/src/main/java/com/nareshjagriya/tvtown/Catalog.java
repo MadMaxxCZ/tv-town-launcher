@@ -244,6 +244,7 @@ final class Catalog {
         BY_CODE.put("pcp", Services.PEACOCK);
         BY_CODE.put("ppp", Services.PARAMOUNT);
         BY_CODE.put("ppe", Services.PARAMOUNT);
+        BY_CODE.put("sst", Services.SKYSHOWTIME);
     }
 
     static List<String> codes(List<Services.Service> services) {
