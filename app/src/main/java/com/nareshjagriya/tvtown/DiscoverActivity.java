@@ -791,7 +791,7 @@ public class DiscoverActivity extends Activity {
         private void openMenu(int which) {
             menu = which;
             menuSel = which == CAP_TYPE ? type : lang;
-            menuTop = Math.max(0, menuSel - MENU_ROWS / 2);
+            menuTop = Math.max(0, Math.min(menuSel - MENU_ROWS / 2, menuItems().length - MENU_ROWS));   // never past the end
         }
 
         private void menuKey(boolean ok, boolean up, boolean down) {
