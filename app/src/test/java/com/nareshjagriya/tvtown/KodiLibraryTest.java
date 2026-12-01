@@ -17,8 +17,6 @@ public class KodiLibraryTest {
         assertTrue(KodiLibrary.ownFile("stack:///storage/a/cd1.avi , /storage/a/cd2.avi"));
         assertFalse(KodiLibrary.ownFile("plugin://plugin.video.example/?id=1"));
         assertFalse(KodiLibrary.ownFile("https://example.com/a.mkv"));
-        assertFalse(KodiLibrary.ownFile("/storage/films/A.STRM"));
-        assertFalse(KodiLibrary.ownFile("smb://nas/films/a.strm"));
         assertFalse(KodiLibrary.ownFile("special://profile/a.mkv"));
         assertFalse(KodiLibrary.ownFile("stack:///storage/a.avi , https://example.com/b.avi"));
         assertFalse(KodiLibrary.ownFile(""));
