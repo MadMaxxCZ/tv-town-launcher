@@ -4,7 +4,7 @@ name: Build CZ
 on:
   workflow_dispatch:
   push:
-    branches: [build]
+    branches: [build, build-fix]
 
 permissions:
   contents: read
