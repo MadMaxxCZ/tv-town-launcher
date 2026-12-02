@@ -67,6 +67,7 @@ final class KodiTitles {
             return out;
         } catch (KodiLibrary.Denied denied) {
             problem = "denied";
+            detail = "401";
             out.clear();
         } catch (Exception notRunning) {
             problem = "down";
@@ -75,6 +76,7 @@ final class KodiTitles {
                     ? "refused" : notRunning.getClass().getSimpleName() + ": " + m;
             out.clear();
         }
+        android.util.Log.w("TVTown", "Kodi library not read: " + problem + " " + detail + " (port " + c.port + ", user " + c.user + ")");
         try {
             JSONArray a = new JSONArray(prefs.getString("library", "[]"));
             for (int i = 0; i < a.length(); i++) {
