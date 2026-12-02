@@ -362,10 +362,15 @@ public class DiscoverActivity extends Activity {
                     focusChanged();   // the rows load again, Kodi's with the new password
                 });
             } else {
-                String d = KodiTitles.detail;
-                String text = "refused".equals(d)
-                        ? L10n.t("Kodi is closed: its web server only works while Kodi is open. Open Kodi once, press Home, then come back to Discover.")
-                        : L10n.t("Kodi's web server gave an error: ") + d;
+                int found = KodiTitles.strmFound;
+                String text;
+                if (found > 0) {   // there are files, but none came out with a picture
+                    text = L10n.t("Kodi: found ") + found + L10n.t(" .strm files, but TMDB knew none of them. Check the TMDB key and the internet (Settings), and the file names.");
+                } else if ("refused".equals(KodiTitles.detail)) {
+                    text = L10n.t("Kodi: no .strm files found on this TV, and Kodi is closed (its library is only readable while Kodi is open).");
+                } else {
+                    text = L10n.t("Kodi: no .strm files found on this TV, and Kodi's web server gave an error: ") + KodiTitles.detail;
+                }
                 android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
             }
         }

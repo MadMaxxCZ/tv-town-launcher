@@ -48,6 +48,8 @@ final class KodiTitles {
     static volatile String problem;
     /** What went wrong, in words: "refused" (nothing listens: Kodi is closed) or the error itself. */
     static volatile String detail = "";
+    /** What the last load saw: ".strm" files found, titles TMDB knew of Kodi's library and files, new names looked up. */
+    static volatile int strmFound, matched, looked;
 
     /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
     static boolean possible(Context ctx) {
@@ -114,7 +116,9 @@ final class KodiTitles {
         Map<String, Tmdb.Title> out = new LinkedHashMap<>();
         List<Entry> todo = new ArrayList<>();
         List<Entry> all = library(ctx);
-        all.addAll(strmEntries(ctx));
+        List<Entry> strm = strmEntries(ctx);
+        strmFound = strm.size();
+        all.addAll(strm);
         for (Entry e : all) {
             MyMovies.Match m = MyMovies.saved(ctx, e.key());
             if (m != null) add(out, m, e);
@@ -134,6 +138,10 @@ final class KodiTitles {
                 }
             }
         }
+        matched = out.size();
+        looked = todo.size();
+        android.util.Log.i("TVTown", "Kodi titles: " + all.size() + " names (" + strm.size() + " from .strm files), "
+                + todo.size() + " looked up, " + out.size() + " with a TMDB picture; Kodi library: " + problem + " " + detail);
         return new ArrayList<>(out.values());
     }
 
