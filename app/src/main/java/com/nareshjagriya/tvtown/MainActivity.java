@@ -410,6 +410,7 @@ public class MainActivity extends Activity implements HomeView.Listener {
                 } else if (plan.outcome == DeepLinks.Outcome.STORE) {
                     Toast.makeText(this, getString(R.string.get_app_first, service.name), Toast.LENGTH_LONG).show();
                 }
+                plan.launched(this);
                 open(plan.intent, null);
             });
         }, "play-title").start();

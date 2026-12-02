@@ -308,10 +308,17 @@ final class DeepLinks {
     static final class Plan {
         final Intent intent;
         final Outcome outcome;
+        @Nullable
+        MyMovies.Video file;   // a Kodi ".strm" file this plan plays
 
         Plan(@Nullable Intent intent, Outcome outcome) {
             this.intent = intent;
             this.outcome = outcome;
+        }
+
+        /** Call when the intent is started: a Kodi file is then "in progress", so Continue watching on Home has it. */
+        void launched(Context ctx) {
+            if (file != null) MyMovies.started(ctx, file);
         }
     }
 
@@ -351,7 +358,11 @@ final class DeepLinks {
         String target = v != null ? MyMovies.readStrm(ctx, v.uri) : null;
         boolean first = true;
         for (Intent i : MyMovies.kodiWays(ctx, target, t.title)) {
-            if (i.resolveActivity(pm) != null) return new Plan(i, first && target != null ? Outcome.TITLE : Outcome.APP);
+            if (i.resolveActivity(pm) != null) {
+                Plan plan = new Plan(i, first && target != null ? Outcome.TITLE : Outcome.APP);
+                plan.file = v;
+                return plan;
+            }
             first = false;
         }
         return new Plan(null, Outcome.NOTHING);
