@@ -8,6 +8,9 @@ captures/
 # Never commit signing keys
 *.jks
 *.keystore
+# …except the debug key (public password "android", not a secret): every debug build, here or in GitHub Actions,
+# is signed with it, so a new one installs over the old one and keeps its settings
+!app/debug.keystore
 keystore.properties
 # Scripts remember the TV address here
 .tv-address

@@ -36,6 +36,13 @@ android {
     }
 
     signingConfigs {
+        // One fixed debug key, kept in git (it protects nothing), so debug builds from any machine update each other.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         release {
             if (keyFile.exists()) {
                 storeFile new File(System.getProperty('user.home'), '.tvtown/' + keyProps['storeFile'])

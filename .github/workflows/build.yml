@@ -3,7 +3,8 @@
 # bottom of the run's page).
 #
 # It is a debug build with no TMDB key (-Ppublic): add your own keys on the TV (Settings, typed on a phone). It is signed
-# with a throwaway debug key, so it cannot update a TV Town installed from a Release: uninstall that one first.
+# with the debug key in app/debug.keystore, so each build installs over the last one (settings kept); it cannot update a
+# TV Town installed from a Release (another key): scripts/install-tv.cmd removes that one first.
 # Releases stay in release.yml.
 name: Build
 
