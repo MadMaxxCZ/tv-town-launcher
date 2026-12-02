@@ -51,6 +51,12 @@ final class KodiTitles {
     /** What the last load saw: ".strm" files found, titles TMDB knew of Kodi's library and files, new names looked up. */
     static volatile int strmFound, matched, looked;
 
+    /** The match kept for a film or show of Kodi's by what its file name says, or null. */
+    @Nullable
+    static MyMovies.Match matchFor(Context ctx, MyMovies.Parsed p) {
+        return MyMovies.saved(ctx, "kodi:" + (p.series ? "tv" : "movie") + ":" + Songs.squash(p.title) + ":" + p.year);
+    }
+
     /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
     static boolean possible(Context ctx) {
         return Services.installed(ctx, Services.KODI.pkg) || MyMovies.driveMounted(ctx);

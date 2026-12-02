@@ -1296,6 +1296,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             List<MyMovies.Video> going = new ArrayList<>();
             List<MyMovies.Video> all = MyMovies.driveMounted(ctx) ? MyMovies.scan(ctx) : new ArrayList<>();
             filmCount = all.size();
+            if (KodiTitles.possible(ctx)) {   // Kodi's ".strm" files anywhere on the TV count too: one started from here is in progress
+                java.util.Set<String> have = new java.util.HashSet<>();
+                for (MyMovies.Video v : all) have.add(v.key());
+                for (MyMovies.Video v : MyMovies.scanStrmFiles(ctx)) if (have.add(v.key())) all.add(v);
+            }
             List<TvTools.Watching> next = TvTools.watchNext(ctx, 8);
             List<Cont> saved = new ArrayList<>();
             for (TvTools.Watching w : TvTools.appWatchlist(ctx, 12)) {
@@ -1330,6 +1335,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 Cont ct = new Cont();
                 MyMovies.Parsed p = MyMovies.parse(v.name, v.folder, "");
                 MyMovies.Match m = MyMovies.saved(ctx, MyMovies.matchKey(v, p));
+                if (m == null && MyMovies.isStrm(v.name)) m = KodiTitles.matchFor(ctx, p);
                 ct.video = v;
                 ct.title = m != null ? m.title : p.title;
                 ct.image = m != null ? (m.backdrop != null ? m.backdrop : m.poster) : null;
@@ -1346,10 +1352,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             }
             for (TvTools.Watching w : next) {   // Netflix, Prime Video… (not YouTube: films and series only)
                 if (w.pkg != null && HomeKeyService.youTube(w.pkg)) continue;
-                if (w.frac >= 0 && MyMovies.nearEnd(w.pos, w.dur)) {   // finished but for the credits
-                    android.util.Log.i("TVTown", "Continue: left out (watched to the end): " + w.title + " " + w.pos + "/" + w.dur);
-                    continue;
-                }
+                // What an app itself lists to continue stays, even when it is nearly over (the app's own row has it too);
+                // only a drive film in VLC, which TV Town follows itself, goes once it is watched to the credits.
+                if (MyMoviesActivity.VLC.equals(w.pkg) && w.frac >= 0 && MyMovies.nearEnd(w.pos, w.dur)) continue;
                 if (MyMoviesActivity.VLC.equals(w.pkg)) {   // a film from the drive, played in VLC: as My Movies has it
                     MyMovies.Video v = videoTitled(ctx, all, w.title);
                     if (v != null && MyMovies.seen(ctx, v)) continue;   // watched (to the credits)
@@ -1385,6 +1390,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.at = w.at;
                 found.add(ct);
             }
+            android.util.Log.i("TVTown", "Continue: other apps seen playing: " + (Features.on(ctx, Features.APPS) ? Watched.list(ctx).size() : -1) + " (-1: switched off)");
             for (Watched.Item w : Features.on(ctx, Features.APPS) ? Watched.list(ctx) : new ArrayList<Watched.Item>()) {   // what TV Town saw playing in other apps
                 boolean have = false;
                 for (Cont x : found) have |= x.title != null && x.title.equalsIgnoreCase(w.title);
