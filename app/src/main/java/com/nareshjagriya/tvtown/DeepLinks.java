@@ -381,8 +381,8 @@ final class DeepLinks {
                 plan.file = v;
                 if (target != null) {
                     final Context app = ctx.getApplicationContext();
-                    final String link = target;
-                    plan.after = () -> KodiTitles.playLinkIfIdle(app, link);
+                    final String address = target;
+                    plan.after = () -> KodiTitles.playLinkIfIdle(app, address);
                 }
                 return plan;
             }
