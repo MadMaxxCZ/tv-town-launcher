@@ -1,0 +1,45 @@
+# Runs the unit tests and builds an installable APK on every push to the "build" branch (and to claude/* branches),
+# or by hand from the Actions tab (Run workflow). The APK is attached to the run as "TV-Town-debug" (Artifacts, at the
+# bottom of the run's page).
+#
+# It is a debug build with no TMDB key (-Ppublic): add your own keys on the TV (Settings, typed on a phone). It is signed
+# with a throwaway debug key, so it cannot update a TV Town installed from a Release: uninstall that one first.
+# Releases stay in release.yml.
+name: Build
+
+on:
+  push:
+    branches: [build, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Test and build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug -Ppublic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TV-Town-debug
+          path: app/build/outputs/apk/debug/tv-town-launcher-*-debug.apk
+          if-no-files-found: error
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
