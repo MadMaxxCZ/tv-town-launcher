@@ -205,13 +205,32 @@ final class MyMovies {
         return hits.get(0);
     }
 
+    /** A video's file on the TV by its path, or null when it can't be told. */
+    @Nullable
+    static java.io.File fileOf(Video v) {
+        if (v.uri != null && "file".equals(v.uri.getScheme()) && v.uri.getPath() != null) return new java.io.File(v.uri.getPath());
+        if (v.volume == null || v.name == null) return null;
+        String rel = (v.rel == null ? "" : v.rel) + v.name;
+        if (MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(v.volume)) return new java.io.File(Environment.getExternalStorageDirectory(), rel);
+        java.io.File[] drives = new java.io.File("/storage").listFiles();
+        for (int i = 0; drives != null && i < drives.length; i++) {
+            if (drives[i].getName().equalsIgnoreCase(v.volume)) return new java.io.File(drives[i], rel);
+        }
+        return null;
+    }
+
     /**
-     * Ways to play a ".strm" file's link, best first: Kodi (or any player) on the link, then Kodi itself when it can't
-     * take that link (an add-on's "plugin://" address). Empty when there is neither.
+     * Ways to play a ".strm" file in Kodi, best first: the file itself (Kodi reads the link inside, whatever kind it is,
+     * an add-on's plugin:// address too), then the link alone, then Kodi's own screen. Without Kodi, the link in any
+     * player. Empty when there is nothing to try.
      */
-    static List<Intent> kodiWays(Context ctx, @Nullable String target, String title) {
+    static List<Intent> kodiWays(Context ctx, @Nullable String target, String title, @Nullable java.io.File file) {
         List<Intent> ways = new ArrayList<>();
         boolean kodi = Services.installed(ctx, Services.KODI.pkg);
+        if (kodi && file != null && file.exists()) {
+            ways.add(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(file), "video/*").setPackage(Services.KODI.pkg)
+                    .putExtra("title", title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
         if (target != null) {
             Intent play = new Intent(Intent.ACTION_VIEW).putExtra("title", title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (target.matches("(?i)^https?://.*")) play.setDataAndType(Uri.parse(target), "video/*");

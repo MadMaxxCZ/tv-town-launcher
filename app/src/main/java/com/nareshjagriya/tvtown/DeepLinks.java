@@ -362,7 +362,7 @@ final class DeepLinks {
         if (link != null && link.startsWith("rpc:")) {   // a title of Kodi's library: Kodi opens, then is told what to play
             String[] part = link.split(":");
             if (part.length == 3 && part[2].matches("\\d+")) {
-                for (Intent i : MyMovies.kodiWays(ctx, null, t.title)) {
+                for (Intent i : MyMovies.kodiWays(ctx, null, t.title, null)) {
                     if (i.resolveActivity(pm) == null) continue;
                     Plan plan = new Plan(i, Outcome.TITLE);
                     final Context app = ctx.getApplicationContext();
@@ -375,7 +375,7 @@ final class DeepLinks {
         MyMovies.Video v = MyMovies.strmFor(ctx, link);
         String target = v != null ? MyMovies.readStrm(ctx, v.uri) : null;
         boolean first = true;
-        for (Intent i : MyMovies.kodiWays(ctx, target, t.title)) {
+        for (Intent i : MyMovies.kodiWays(ctx, target, t.title, v != null ? MyMovies.fileOf(v) : null)) {
             if (i.resolveActivity(pm) != null) {
                 Plan plan = new Plan(i, first && target != null ? Outcome.TITLE : Outcome.APP);
                 plan.file = v;

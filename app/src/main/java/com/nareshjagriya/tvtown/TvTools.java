@@ -353,7 +353,10 @@ final class TvTools {
     /** An item an app labels as one to carry on with: its words start "Continue watching", "Resume" or "Keep watching". */
     static boolean markedToContinue(String words) {
         String w = words.trim().toLowerCase(Locale.ROOT);
-        return w.startsWith("continue watching") || w.startsWith("resume") || w.startsWith("keep watching");
+        return w.startsWith("continue watching") || w.startsWith("resume") || w.startsWith("keep watching")
+                || w.startsWith("pokračujte") || w.startsWith("pokračovat") || w.startsWith("pokračuj")   // Czech
+                || w.startsWith("pokračovať") || w.startsWith("weiterschauen") || w.startsWith("continuar")
+                || w.startsWith("reprendre") || w.startsWith("continua");   // Slovak, German, Spanish, French, Italian
     }
 
     /** A row an app puts on the TV's home that is about carrying on: "Continue watching", "Resume", "Keep watching"... */
@@ -361,7 +364,11 @@ final class TvTools {
         String n = name.toLowerCase(Locale.ROOT);
         return n.contains("continue") || n.contains("resume") || n.contains("keep watching") || n.contains("carry on")
                 || n.contains("pick up") || n.contains("jump back") || n.contains("recently watched") || n.contains("watch history")
-                || n.contains("देखना जारी") || n.contains("जारी रखें");
+                || n.contains("देखना जारी") || n.contains("जारी रखें")
+                || n.contains("pokračov") || n.contains("pokračuj") || n.contains("rozkoukan") || n.contains("naposledy sledov")
+                || n.contains("historie sledování") || n.contains("navázat")   // Czech and Slovak
+                || n.contains("weiterschauen") || n.contains("weiter ansehen") || n.contains("zuletzt angesehen")   // German
+                || n.contains("continuar viendo") || n.contains("seguir viendo") || n.contains("reprendre") || n.contains("continua a guardare");
     }
 
     /**

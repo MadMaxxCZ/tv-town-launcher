@@ -17,6 +17,8 @@ public class TvTownApp extends Application {
     public void onCreate() {
         super.onCreate();
         app = this;
+        // Kodi is handed a ".strm" file by its path (file://): Android would stop that at the door, so the check is off.
+        android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
         Style.init(this);
         Lang.init(this);
         L10n.init(this);   // the chosen language's words (nothing to load for English)

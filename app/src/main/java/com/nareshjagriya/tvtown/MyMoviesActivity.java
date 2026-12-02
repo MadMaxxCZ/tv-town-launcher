@@ -142,7 +142,7 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
             String target = MyMovies.readStrm(this, video.uri);
             handler.post(() -> {
                 boolean kodi = Services.installed(this, KODI);
-                for (Intent way : MyMovies.kodiWays(this, target, title)) {
+                for (Intent way : MyMovies.kodiWays(this, target, title, MyMovies.fileOf(video))) {
                     try {
                         if (kodi) Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
                         startActivity(way);
