@@ -142,10 +142,56 @@ final class KodiLibrary {
                 new JSONObject().put("item", new JSONObject().put("movieid", movieId)));
     }
 
+    private static volatile boolean secure;   // Kodi's web server has "Allow SSL" on: https, with its own certificate
+
+    /** Plain http first (Kodi's default), https when Kodi's web server has SSL on; whichever answers is kept. */
     private static JSONObject call(int port, String user, String password, String method, JSONObject params)
             throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/jsonrpc").openConnection();
         try {
+            return send(secure, port, user, password, method, params);
+        } catch (Denied d) {
+            throw d;
+        } catch (Exception first) {
+            try {
+                JSONObject r = send(!secure, port, user, password, method, params);
+                secure = !secure;
+                return r;
+            } catch (Denied d) {
+                secure = !secure;
+                throw d;
+            } catch (Exception second) {
+                throw first;
+            }
+        }
+    }
+
+    /** Kodi's own certificate is self-made: trusted here, for the TV's own address (127.0.0.1) only. */
+    private static void trustKodi(HttpURLConnection c) throws Exception {
+        javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+        ctx.init(null, new javax.net.ssl.TrustManager[]{new javax.net.ssl.X509TrustManager() {
+            @Override
+            public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String type) {
+            }
+
+            @Override
+            public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String type) {
+            }
+
+            @Override
+            public java.security.cert.X509Certificate[] getAcceptedIssuers() {
+                return new java.security.cert.X509Certificate[0];
+            }
+        }}, null);
+        javax.net.ssl.HttpsURLConnection s = (javax.net.ssl.HttpsURLConnection) c;
+        s.setSSLSocketFactory(ctx.getSocketFactory());
+        s.setHostnameVerifier((host, session) -> "127.0.0.1".equals(host));
+    }
+
+    private static JSONObject send(boolean https, int port, String user, String password, String method, JSONObject params)
+            throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL((https ? "https" : "http") + "://127.0.0.1:" + port + "/jsonrpc").openConnection();
+        try {
+            if (https) trustKodi(c);
             c.setConnectTimeout(4000);
             c.setReadTimeout(15000);
             c.setInstanceFollowRedirects(false);

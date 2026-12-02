@@ -42,6 +42,9 @@ final class KodiTitles {
         }
     }
 
+    /** Why the last look at Kodi's library failed: "denied" (name or password), "down" (not answering), or null. */
+    static volatile String problem;
+
     /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
     static boolean possible(Context ctx) {
         return Services.installed(ctx, Services.KODI.pkg) || Features.on(ctx, Features.MOVIES) && MyMovies.driveMounted(ctx);
@@ -58,8 +61,13 @@ final class KodiTitles {
             JSONArray a = new JSONArray();
             for (Entry e : out) a.put(new JSONObject().put("t", e.type).put("i", e.id).put("n", e.title).put("y", e.year));
             prefs.edit().putString("library", a.toString()).apply();
+            problem = null;
             return out;
+        } catch (KodiLibrary.Denied denied) {
+            problem = "denied";
+            out.clear();
         } catch (Exception notRunning) {
+            problem = "down";
             out.clear();
         }
         try {

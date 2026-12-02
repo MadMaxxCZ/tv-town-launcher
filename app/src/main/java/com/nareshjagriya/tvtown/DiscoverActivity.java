@@ -253,6 +253,7 @@ public class DiscoverActivity extends Activity {
                         if (genre != null && !t.genres.toLowerCase(java.util.Locale.ROOT).contains(genre)) continue;
                         out.add(t);
                     }
+                    if (out.isEmpty()) post(this::kodiTrouble);
                     return out;
                 }));
             }
@@ -343,6 +344,27 @@ public class DiscoverActivity extends Activity {
                 }
             }
             return out;
+        }
+
+        private boolean kodiTold;
+
+        /** Kodi is on this TV but its library can't be read: say why, once, and ask for the password when it is wrong. */
+        private void kodiTrouble() {
+            String why = KodiTitles.problem;
+            if (kodiTold || why == null || !Services.installed(act, Services.KODI.pkg)) return;
+            kodiTold = true;
+            if ("denied".equals(why)) {
+                TextBox.ask(act, L10n.t("Kodi's web server password"), "", "", L10n.t("Save"), pw -> {
+                    if (pw == null) return;
+                    act.getSharedPreferences("kodi", android.content.Context.MODE_PRIVATE).edit().putString("password", pw).apply();
+                    kodiTold = false;
+                    buildKinds();
+                    focusChanged();   // the rows load again, Kodi's with the new password
+                });
+            } else {
+                android.widget.Toast.makeText(act, L10n.t("Kodi is not answering. Open Kodi and switch on Settings → Services → Control → Allow remote control via HTTP."),
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
         }
 
         private void ask(Entry e, Shelf s) {
