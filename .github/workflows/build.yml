@@ -1,5 +1,5 @@
-# Runs the unit tests and builds an installable APK on every push to the "build" branch (and to claude/* branches),
-# or by hand from the Actions tab (Run workflow). The APK is attached to the run as "TV-Town-debug" (Artifacts, at the
+# Runs the unit tests and builds an installable APK on every push to a claude/* branch, or by hand from the Actions
+# tab (Run workflow). (The "build" branch has its own, "Build CZ".) The APK is attached to the run as "TV-Town-debug" (Artifacts, at the
 # bottom of the run's page).
 #
 # It is a debug build with no TMDB key (-Ppublic): add your own keys on the TV (Settings, typed on a phone). It is signed
@@ -9,7 +9,7 @@ name: Build
 
 on:
   push:
-    branches: [build, 'claude/**']
+    branches: ['claude/**']
   workflow_dispatch:
 
 permissions:
