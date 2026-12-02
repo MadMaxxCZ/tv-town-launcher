@@ -192,24 +192,32 @@ final class KodiTitles {
      */
     static void playLinkIfIdle(Context ctx, String link) {
         final Context app = ctx.getApplicationContext();
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(() -> {
             KodiLibrary.Conn c = KodiLibrary.conn(app);
+            String last = "";
             try {
                 Thread.sleep(6000);
                 for (int i = 0; i < 8; i++) {
                     try {
-                        if (KodiLibrary.activePlayers(c.port, c.user, c.password) == 0) KodiLibrary.playFile(c.port, c.user, c.password, link);
+                        int playing = KodiLibrary.activePlayers(c.port, c.user, c.password);
+                        android.util.Log.i("TVTown", "Kodi link: " + playing + " players running");
+                        if (playing == 0) KodiLibrary.playFile(c.port, c.user, c.password, link);
                         return;
                     } catch (KodiLibrary.Denied denied) {
                         android.util.Log.w("TVTown", "Kodi refused the web server password");
+                        main.post(() -> android.widget.Toast.makeText(app, L10n.t("Kodi refused the web server password. Enter it in Discover, or in My Movies → My films in Kodi → Connection."), android.widget.Toast.LENGTH_LONG).show());
                         return;
                     } catch (Exception notYet) {
+                        last = String.valueOf(notYet.getMessage());
                         Thread.sleep(1500);
                     }
                 }
             } catch (InterruptedException stop) {
-                // gone
+                return;
             }
+            android.util.Log.w("TVTown", "Kodi link: no answer from the web server (port " + c.port + "): " + last);
+            main.post(() -> android.widget.Toast.makeText(app, L10n.t("Kodi did not play it, and its web server did not answer (port ") + c.port + ").", android.widget.Toast.LENGTH_LONG).show());
         }, "kodi-link").start();
     }
 
