@@ -38,4 +38,10 @@ public class ServicesTest {
         assertTrue(Services.matches(Services.SKYSHOWTIME, "SkyShowtime"));
         assertTrue(Services.matches(Services.SKYSHOWTIME, "Sky Showtime"));
     }
+
+    @Test
+    public void knowsMagentaTv() {
+        assertSame(Services.MAGENTA, Services.byPackage("cz.tmobile.tvgo"));
+        assertTrue(Services.matches(Services.MAGENTA, "MagentaTV"));
+    }
 }

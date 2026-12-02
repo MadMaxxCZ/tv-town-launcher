@@ -45,8 +45,11 @@ final class Services {
     static final Service SKYSHOWTIME = new Service("skyshowtime", "SkyShowtime", "com.skyshowtime.skyshowtime.google",
             "SkyShowtime", "Sky Showtime");
 
+    /** MAGENTA TV (T-Mobile Czech Republic); TMDB lists it as "MagentaTV" where it knows it, and where it doesn't the app has no titles. */
+    static final Service MAGENTA = new Service("magenta", "Magenta TV", "cz.tmobile.tvgo", "MagentaTV", "Magenta TV");
+
     /** Every service TV Town knows, in row order. */
-    static final Service[] STREAMING = {NETFLIX, PRIME, HOTSTAR, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT, SKYSHOWTIME, ZEE5, SONYLIV};
+    static final Service[] STREAMING = {NETFLIX, PRIME, HOTSTAR, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT, SKYSHOWTIME, MAGENTA, ZEE5, SONYLIV};
 
     /** The services of the streaming country, in row order for Discover and New this week. */
     static List<Service> streaming() {
@@ -77,6 +80,8 @@ final class Services {
     static List<Service> installed(Context ctx) {
         List<Service> out = new ArrayList<>();
         for (Service s : streaming()) if (installed(ctx, s.pkg)) out.add(s);
+        // An app of another country that is on this TV counts too (SkyShowtime or Magenta TV in India, Hulu in Europe…)
+        for (Service s : STREAMING) if (!out.contains(s) && installed(ctx, s.pkg)) out.add(s);
         return out;
     }
 
