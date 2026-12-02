@@ -148,13 +148,15 @@ final class MyMovies {
             for (Video v : indexed) if (seen.add(strmId(v))) out.add(v);
         }
         long until = System.currentTimeMillis() + 3000;
-        java.io.File[] roots = new java.io.File("/storage").listFiles();
-        for (int i = 0; roots != null && i < roots.length; i++) {
-            java.io.File root = roots[i];
-            if (root.getName().equals("self")) continue;
-            if (root.getName().equals("emulated")) root = new java.io.File(root, "0");
-            walkStrm(root, root, 0, until, out, seen);
+        List<java.io.File> roots = new ArrayList<>();
+        roots.add(Environment.getExternalStorageDirectory());   // the TV's own storage: /storage/emulated/0 (Download, Movies…)
+        java.io.File[] drives = new java.io.File("/storage").listFiles();
+        for (int i = 0; drives != null && i < drives.length; i++) {
+            String n = drives[i].getName();
+            if (!n.equals("self") && !n.equals("emulated")) roots.add(drives[i]);
         }
+        for (java.io.File root : roots) walkStrm(root, root, 0, until, out, seen);
+        android.util.Log.i("TVTown", ".strm files: " + out.size() + " (looked in " + roots + ")");
         return out;
     }
 
