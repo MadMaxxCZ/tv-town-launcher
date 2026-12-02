@@ -1,0 +1,26 @@
+# Personal build: runs the tests and makes an APK, downloadable from the run's page. Publishes nothing.
+name: Build CZ
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test and build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug -Ppublic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-town-cz
+          path: app/build/outputs/apk/debug/*.apk

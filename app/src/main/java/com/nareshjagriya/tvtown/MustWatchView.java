@@ -61,7 +61,7 @@ public class MustWatchView extends View implements Choreographer.FrameCallback {
     static final String[][] LANGUAGES = {{L10n.t("All"), ""}, {L10n.t("Hindi"), "hi"}, {L10n.t("English"), "en"}, {L10n.t("Marathi"), "mr"},
             {L10n.t("Gujarati"), "gu"}, {L10n.t("Malayalam"), "ml"}, {L10n.t("Tamil"), "ta"}, {L10n.t("Telugu"), "te"}, {L10n.t("Korean"), "ko"}};
     static final String[][] GLOBAL_LANGUAGES = {{L10n.t("All"), ""}, {L10n.t("English"), "en"}, {L10n.t("Spanish"), "es"}, {L10n.t("French"), "fr"},
-            {L10n.t("Korean"), "ko"}, {L10n.t("Japanese"), "ja"}, {L10n.t("German"), "de"}, {L10n.t("Italian"), "it"}, {L10n.t("Hindi"), "hi"}};
+            {L10n.t("Korean"), "ko"}, {L10n.t("Japanese"), "ja"}, {L10n.t("German"), "de"}, {L10n.t("Italian"), "it"}, {L10n.t("Hindi"), "hi"}, {L10n.t("Czech"), "cs"}};
 
     /** The language chip's list for the content style. */
     static String[][] languages() {

@@ -166,7 +166,14 @@ public class MainActivity extends Activity implements HomeView.Listener {
 
     @Override
     public void onMyMovies() {
-        open(new Intent(this, MyMoviesActivity.class), null);
+        if (!Services.installed(this, KodiLibrary.PKG)) {
+            open(new Intent(this, MyMoviesActivity.class), null);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setItems(new String[]{"Files on a drive (My Movies)", "My films in Kodi"}, (d, which) -> open(
+                        new Intent(this, which == 0 ? MyMoviesActivity.class : KodiActivity.class), null))
+                .show();
     }
 
     @Override

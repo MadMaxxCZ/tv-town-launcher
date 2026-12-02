@@ -244,6 +244,7 @@ final class Catalog {
         BY_CODE.put("pcp", Services.PEACOCK);
         BY_CODE.put("ppp", Services.PARAMOUNT);
         BY_CODE.put("ppe", Services.PARAMOUNT);
+        BY_CODE.put("sst", Services.SKYSHOWTIME);
     }
 
     static List<String> codes(List<Services.Service> services) {
@@ -357,6 +358,7 @@ final class Catalog {
             case "fr": j.countries = new String[]{"FR", "BE"}; break;
             case "de": j.countries = new String[]{"DE", "AT"}; break;
             case "it": j.countries = new String[]{"IT"}; break;
+            case "cs": j.countries = new String[]{"CZ"}; break;
             case "pt": j.countries = new String[]{"BR", "PT"}; break;
             default:
         }

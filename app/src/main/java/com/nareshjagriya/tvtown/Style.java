@@ -25,7 +25,7 @@ final class Style {
     static final String[][] COUNTRIES = {{"IN", "India"}, {"US", "United States"}, {"GB", "United Kingdom"},
             {"CA", "Canada"}, {"AU", "Australia"}, {"NZ", "New Zealand"}, {"IE", "Ireland"}, {"AE", "UAE"},
             {"SG", "Singapore"}, {"DE", "Germany"}, {"FR", "France"}, {"ES", "Spain"}, {"IT", "Italy"},
-            {"NL", "Netherlands"}};
+            {"NL", "Netherlands"}, {"CZ", "Czechia"}};
 
     private static final String PREF_STYLE = "content_style", PREF_COUNTRY = "stream_country";
 
@@ -131,6 +131,7 @@ final class Style {
     static String autoCountry() {
         String tz = TimeZone.getDefault().getID();
         if ("Asia/Kolkata".equals(tz) || "Asia/Calcutta".equals(tz)) return "IN";
+        if ("Europe/Prague".equals(tz)) return "CZ";   // TVs here often run in English too
         String c = Locale.getDefault().getCountry();
         return c != null && c.matches("[A-Z]{2}") ? c : "US";
     }
@@ -140,7 +141,7 @@ final class Style {
     // language I follow", and the languages ticked first on the Random lists.
 
     /** The choices, as TMDB language codes; the first one in each is the viewer's main language. */
-    static final String[][] MY_LANGUAGES = {{"en"}, {"hi", "en"}, {"hi", "en", "mr"}, {"hi", "en", "gu"}, {"hi", "en", "pa"},
+    static final String[][] MY_LANGUAGES = {{"en"}, {"cs", "en"}, {"hi", "en"}, {"hi", "en", "mr"}, {"hi", "en", "gu"}, {"hi", "en", "pa"},
             {"hi", "en", "bn"}, {"ta", "en"}, {"te", "en"}, {"ml", "en"}, {"kn", "en"}, {"es", "en"}, {"fr", "en"},
             {"de", "en"}, {"pt", "en"}, {"it", "en"}, {"ko", "en"}, {"ja", "en"}};
     private static final String PREF_MY_LANGS = "my_languages";

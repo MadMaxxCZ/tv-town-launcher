@@ -284,6 +284,7 @@ final class DeepLinks {
             case "hulu": return host.equals("www.hulu.com");
             case "peacock": return host.equals("www.peacocktv.com");
             case "paramount": return host.equals("www.paramountplus.com");
+            case "skyshowtime": return host.equals("www.skyshowtime.com");
             default: return false;
         }
     }

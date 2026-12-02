@@ -111,7 +111,7 @@ final class Picks {
     static final String[][] TITLE_LANGUAGES = {{"Hindi", "hi"}, {"English", "en"}, {"Marathi", "mr"}, {"Gujarati", "gu"},
             {"Malayalam", "ml"}, {"Korean", "ko"}, {"Tamil", "ta"}, {"Telugu", "te"}, {"Kannada", "kn"}, {"Bengali", "bn"},
             {"Punjabi", "pa"}, {"Japanese", "ja"}, {"Spanish", "es"}, {"French", "fr"}, {"German", "de"},
-            {"Italian", "it"}, {"Portuguese", "pt"}, {"Chinese", "zh"}};
+            {"Italian", "it"}, {"Portuguese", "pt"}, {"Chinese", "zh"}, {"Czech", "cs"}};
     static final String[] SONG_LANGUAGES = {"Hindi", "English", "Marathi", "Punjabi", "Gujarati", "Tamil", "Telugu",
             "Malayalam", "Bengali", "Korean"};
     private static final List<String> TITLE_DEFAULT = Arrays.asList("Hindi", "English", "Tamil", "Telugu", "Malayalam", "Korean");
@@ -119,11 +119,11 @@ final class Picks {
 
     // Global: a short list, world languages first; Mixed: both sides' main ones.
     private static final String[] GLOBAL_TITLES = {"English", "Hindi", "Korean", "Spanish", "French", "Japanese", "German",
-            "Italian", "Portuguese", "Chinese", "Tamil", "Telugu"};
+            "Italian", "Portuguese", "Chinese", "Tamil", "Telugu", "Czech"};
     private static final String[] GLOBAL_SONGS = {"English", "Hindi", "Korean", "Spanish", "French", "Portuguese",
             "Japanese", "Punjabi", "Tamil", "Telugu"};
     private static final String[] MIXED_TITLES = {"Hindi", "English", "Korean", "Marathi", "Spanish", "Japanese", "Tamil",
-            "Telugu", "Malayalam", "French"};
+            "Telugu", "Malayalam", "French", "Czech"};
     private static final String[] MIXED_SONGS = {"Hindi", "English", "Punjabi", "Korean", "Marathi", "Spanish", "Tamil",
             "Telugu"};
 

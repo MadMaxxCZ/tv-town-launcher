@@ -59,6 +59,7 @@ final class Services {
         switch (Style.country()) {
             case "IN": return java.util.Arrays.asList(NETFLIX, PRIME, HOTSTAR, APPLE, ZEE5, SONYLIV);
             case "US": return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, HULU, APPLE, PEACOCK, PARAMOUNT);
+            case "CZ": return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, SKYSHOWTIME, APPLE);
             default: return java.util.Arrays.asList(NETFLIX, PRIME, DISNEY, MAX, APPLE, SKYSHOWTIME, PARAMOUNT);
         }
     }
