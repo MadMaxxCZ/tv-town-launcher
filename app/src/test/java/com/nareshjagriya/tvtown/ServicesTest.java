@@ -31,4 +31,11 @@ public class ServicesTest {
         assertSame(Services.NETFLIX, Services.byPackage("com.netflix.ninja"));
         assertNull(Services.byPackage("com.example.nothing"));
     }
+
+    @Test
+    public void knowsSkyShowtime() {
+        assertSame(Services.SKYSHOWTIME, Services.byPackage("com.skyshowtime.skyshowtime.google"));
+        assertTrue(Services.matches(Services.SKYSHOWTIME, "SkyShowtime"));
+        assertTrue(Services.matches(Services.SKYSHOWTIME, "Sky Showtime"));
+    }
 }

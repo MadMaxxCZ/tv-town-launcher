@@ -89,7 +89,7 @@ final class MyMovies {
                     String rel = c.getString(5);
                     if (v.name == null || SKIP.matcher(v.name).find()) continue;
                     if (saved != YtSaver.inside(savedTo, "/storage/" + vol + "/" + rel)) continue;
-                    if (!saved && v.size > 0 && v.size < 30L * 1024 * 1024 && v.durationMs < 10 * 60_000) continue;
+                    if (!saved && !isStrm(v.name) && v.size > 0 && v.size < 30L * 1024 * 1024 && v.durationMs < 10 * 60_000) continue;
                     if (ownFolder(rel)) continue;   // My Music's backgrounds, the screensaver's videos, TV Town's own files
                     v.volume = vol;
                     v.folder = folderName(rel);
@@ -100,8 +100,40 @@ final class MyMovies {
             } catch (Exception ignored) {
                 // the drive went away mid-scan, or no permission
             }
+            if (!saved) scanStrm(ctx, vol, out);
         }
         return out;
+    }
+
+    /** Kodi's ".strm" files: tiny text files holding a link, so never "a video" to the media index, and never big. */
+    static boolean isStrm(@Nullable String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).endsWith(".strm");
+    }
+
+    /** The ".strm" files on a drive, whatever their size (the index files them as plain files, not videos). */
+    private static void scanStrm(Context ctx, String vol, List<Video> out) {
+        Uri base = MediaStore.Files.getContentUri(vol);
+        String[] cols = {MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.SIZE,
+                MediaStore.Files.FileColumns.DATE_ADDED, MediaStore.Files.FileColumns.RELATIVE_PATH};
+        try (Cursor c = ctx.getContentResolver().query(base, cols, MediaStore.Files.FileColumns.DISPLAY_NAME + " LIKE ?",
+                new String[]{"%.strm"}, null)) {
+            while (c != null && c.moveToNext()) {
+                Video v = new Video();
+                v.id = c.getLong(0);
+                v.name = c.getString(1);
+                v.size = c.getLong(2);
+                v.added = c.getLong(3);
+                String rel = c.getString(4);
+                if (!isStrm(v.name) || SKIP.matcher(v.name).find() || ownFolder(rel)) continue;
+                v.volume = vol;
+                v.folder = folderName(rel);
+                v.rel = rel;
+                v.uri = android.content.ContentUris.withAppendedId(base, v.id);
+                out.add(v);
+            }
+        } catch (Exception ignored) {
+            // the drive went away mid-scan, or no permission
+        }
     }
 
     /** The launcher's own folders on a drive ("TV Town Scenes", "TV Town Screensaver", ".tvtown"): never films. */

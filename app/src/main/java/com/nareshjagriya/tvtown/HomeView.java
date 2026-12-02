@@ -146,7 +146,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     // Outside India: the big Western apps (those not installed are left out, as everywhere).
     static final String[] DEFAULT_ORDER_WEST = {"com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
             Services.YOUTUBE_PKG, Services.DISNEY.pkg, Services.MAX.pkg, Services.HULU.pkg,
-            "com.apple.atve.androidtv.appletv", Services.YT_MUSIC_PKG, "allapps"};
+            "com.apple.atve.androidtv.appletv", Services.SKYSHOWTIME.pkg, Services.YT_MUSIC_PKG, "allapps"};
     static final int MAX_ITEMS = 10;
 
     private static final class Item {
@@ -2525,6 +2525,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (p.contains("sonyliv")) return 0xFFD9621A;
         if (p.contains("videolan")) return 0xFFD97400;
         if (p.contains("spotify")) return 0xFF17A34A;
+        if (p.contains("skyshowtime")) return 0xFF5B3DF5;
+        if (p.contains("magenta") || p.contains("tmobile.tvgo") || p.contains("entertaintv")) return 0xFFE20074;
+        if (p.contains("xbmc") || p.contains("kodi")) return 0xFF17B2E7;
         return homeAccent;
     }
 
@@ -3456,6 +3459,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (a.contains("apple")) return 0xFFB0B0B8;
         if (a.contains("sony")) return 0xFFFF8A2B;
         if (a.contains("vlc") || a.contains("videolan")) return 0xFFFF8800;
+        if (a.contains("skyshowtime") || a.contains("sky showtime")) return 0xFF7B5CFF;
+        if (a.contains("magenta")) return 0xFFE20074;
+        if (a.contains("kodi")) return 0xFF17B2E7;
         return 0xFF9C84FF;
     }
 
@@ -4176,7 +4182,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private static final String[][] WORDMARKS = {{"netflix", "NETFLIX", "#FF2A36", "#1C0709"}, {"amazon", L10n.t("prime video"), "#3DB8FF", "#071A33"}, {"youtube", L10n.t("YouTube"), "#FF4D5E", "#1E0A10"},
             {"hotstar", L10n.t("JioHotstar"), "#B49AFF", "#150B33"}, {"apple", L10n.t("Apple TV"), "#F4F6FF", "#10141F"}, {"videolan", "VLC", "#FFA040", "#241205"},
             {"zee5", "ZEE5", "#D58BFF", "#1A0A26"}, {"sonyliv", L10n.t("SonyLIV"), "#59D8FF", "#061C26"}, {"disney", L10n.t("Disney+"), "#59D8FF", "#071433"},
-            {"spotify", L10n.t("Spotify"), "#2BEA88", "#06200F"}};
+            {"spotify", L10n.t("Spotify"), "#2BEA88", "#06200F"}, {"skyshowtime", "SkyShowtime", "#A58CFF", "#120B33"},
+            {"magenta", "MAGENTA TV", "#FF4DA6", "#2A0516"}, {"kodi", "Kodi", "#4FD0FF", "#061C26"}};
 
     private final java.util.Map<Bitmap, Integer> brandColours = new java.util.HashMap<>();
 

@@ -85,4 +85,12 @@ public class MyMoviesTest {
         assertFalse(MyMovies.nearEnd(2 * min, 5 * min));       // not even half way
         assertFalse(MyMovies.nearEnd(10 * min, 0));            // length unknown
     }
+
+    @Test
+    public void recognisesKodiStrmFiles() {
+        org.junit.Assert.assertTrue(MyMovies.isStrm("Movie (2020).strm"));
+        org.junit.Assert.assertTrue(MyMovies.isStrm("Movie.STRM"));
+        org.junit.Assert.assertFalse(MyMovies.isStrm("Movie.mkv"));
+        org.junit.Assert.assertFalse(MyMovies.isStrm(null));
+    }
 }
