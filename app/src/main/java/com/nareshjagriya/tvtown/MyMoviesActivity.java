@@ -24,6 +24,7 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
     }
 
     static final String VLC = "org.videolan.vlc";
+    static final String KODI = "org.xbmc.kodi";
     private static final int ASK_STORAGE = 1, PLAY = 2;
 
     private MyMoviesView view;
@@ -99,6 +100,10 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
     /** VLC with the resume point (it reports back where you stopped); else whatever plays videos. */
     @Override
     public void onPlay(MyMovies.Video video, long fromMs, String title) {
+        if (MyMovies.isStrm(video.name)) {
+            playStrm(video, title);
+            return;
+        }
         playing = video;
         playFrom = Math.max(0, fromMs);
         playStarted = SystemClock.elapsedRealtime();
@@ -126,6 +131,46 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /**
+     * A Kodi ".strm" file holds a link, not a video: Kodi plays that link (a player of any kind when Kodi isn't here;
+     * when Kodi can't take the link itself, e.g. one of its add-ons', Kodi opens on its own).
+     */
+    private void playStrm(MyMovies.Video video, String title) {
+        new Thread(() -> {
+            String target = MyMovies.readStrm(this, video.uri);
+            handler.post(() -> {
+                boolean kodi = Services.installed(this, KODI);
+                if (target != null) {
+                    Intent play = new Intent(Intent.ACTION_VIEW).putExtra("title", title);
+                    if (target.matches("(?i)^https?://.*")) play.setDataAndType(android.net.Uri.parse(target), "video/*");
+                    else play.setData(android.net.Uri.parse(target));
+                    if (kodi) play.setPackage(KODI);
+                    try {
+                        if (kodi) Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
+                        startActivity(play);
+                        if (closeAfter) finish();
+                        return;
+                    } catch (ActivityNotFoundException | SecurityException ignored) {
+                        // Kodi (or a player) can't take this kind of link: Kodi itself, next
+                    }
+                }
+                Intent open = kodi ? getPackageManager().getLaunchIntentForPackage(KODI) : null;
+                if (open != null && kodi) {
+                    try {
+                        Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
+                        startActivity(open);
+                        if (closeAfter) finish();
+                        return;
+                    } catch (ActivityNotFoundException | SecurityException ignored) {
+                        // not available, below
+                    }
+                }
+                Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
+                closeAfter = false;
+            });
+        }, "strm").start();
     }
 
     /**

@@ -1319,7 +1319,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.from = pos > 0 ? pos : -1;
                 long left = v.durationMs > 0 && pos > 0 ? v.durationMs - pos : 0;
                 String leftText = left > 60_000 ? (left / 3_600_000 > 0 ? left / 3_600_000 + " h " : "") + (left / 60_000) % 60 + L10n.t(" min left") : "";
-                ct.line = leftText.isEmpty() ? L10n.t("My Movies") : leftText;
+                ct.line = leftText.isEmpty() ? (MyMovies.isStrm(v.name) ? "Kodi" : L10n.t("My Movies")) : leftText;
                 ct.meta = (m != null && m.year > 0 ? m.year + " · " : "") + (m != null && !m.genres.isEmpty() ? m.genres + " · " : "") + ct.line;
                 if (v.durationMs > 0 && pos > 0) ct.frac = Math.min(1, pos / (float) v.durationMs);
                 ct.at = MyMovies.lastPlayed(ctx, v);
@@ -4455,6 +4455,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     /** Where a Continue item plays: My Movies for the drive, else its app's name. */
     private String source(Cont c) {
+        if (c.video != null && MyMovies.isStrm(c.video.name)) return "Kodi";   // a Kodi stream file on the drive
         if (c.video != null || c.pkg == null) return L10n.t("My Movies");
         String a = c.app != null && !c.app.isEmpty() ? c.app : appLabel(getContext(), c.pkg);
         return a.isEmpty() ? L10n.t("Apps") : a;

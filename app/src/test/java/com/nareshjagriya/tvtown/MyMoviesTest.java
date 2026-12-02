@@ -93,4 +93,12 @@ public class MyMoviesTest {
         org.junit.Assert.assertFalse(MyMovies.isStrm("Movie.mkv"));
         org.junit.Assert.assertFalse(MyMovies.isStrm(null));
     }
+
+    @Test
+    public void readsTheLinkInAStrmFile() {
+        org.junit.Assert.assertEquals("https://example.com/a.m3u8", MyMovies.strmTarget("\uFEFF# comment\r\n\r\n https://example.com/a.m3u8 \r\nsecond"));
+        org.junit.Assert.assertEquals("plugin://plugin.video.x/?id=1", MyMovies.strmTarget("plugin://plugin.video.x/?id=1\n"));
+        org.junit.Assert.assertNull(MyMovies.strmTarget("# only a comment\n\n"));
+        org.junit.Assert.assertNull(MyMovies.strmTarget(null));
+    }
 }

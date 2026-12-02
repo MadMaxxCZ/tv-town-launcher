@@ -110,6 +110,30 @@ final class MyMovies {
         return name != null && name.toLowerCase(Locale.ROOT).endsWith(".strm");
     }
 
+    /** The link inside a ".strm" file: its first line that is not empty or a "#" comment; null when there is none. */
+    @Nullable
+    static String strmTarget(@Nullable String text) {
+        if (text == null) return null;
+        for (String line : text.replace("\uFEFF", "").split("\\r?\\n")) {
+            String t = line.trim();
+            if (!t.isEmpty() && !t.startsWith("#")) return t;
+        }
+        return null;
+    }
+
+    /** Reads a ".strm" file's link (blocking; a few lines at most). */
+    @Nullable
+    static String readStrm(Context ctx, Uri uri) {
+        try (java.io.InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
+            byte[] buf = new byte[8192];
+            int n = in.read(buf);
+            return n <= 0 ? null : strmTarget(new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** The ".strm" files on a drive, whatever their size (the index files them as plain files, not videos). */
     private static void scanStrm(Context ctx, String vol, List<Video> out) {
         Uri base = MediaStore.Files.getContentUri(vol);
