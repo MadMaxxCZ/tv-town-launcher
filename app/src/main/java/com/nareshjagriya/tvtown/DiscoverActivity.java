@@ -362,8 +362,11 @@ public class DiscoverActivity extends Activity {
                     focusChanged();   // the rows load again, Kodi's with the new password
                 });
             } else {
-                android.widget.Toast.makeText(act, L10n.t("Kodi is not answering. Open Kodi and switch on Settings → Services → Control → Allow remote control via HTTP."),
-                        android.widget.Toast.LENGTH_LONG).show();
+                String d = KodiTitles.detail;
+                String text = "refused".equals(d)
+                        ? L10n.t("Kodi is closed: its web server only works while Kodi is open. Open Kodi once, press Home, then come back to Discover.")
+                        : L10n.t("Kodi's web server gave an error: ") + d;
+                android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
             }
         }
 

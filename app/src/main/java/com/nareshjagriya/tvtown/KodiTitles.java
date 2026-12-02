@@ -44,6 +44,8 @@ final class KodiTitles {
 
     /** Why the last look at Kodi's library failed: "denied" (name or password), "down" (not answering), or null. */
     static volatile String problem;
+    /** What went wrong, in words: "refused" (nothing listens: Kodi is closed) or the error itself. */
+    static volatile String detail = "";
 
     /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
     static boolean possible(Context ctx) {
@@ -68,6 +70,9 @@ final class KodiTitles {
             out.clear();
         } catch (Exception notRunning) {
             problem = "down";
+            String m = String.valueOf(notRunning.getMessage());
+            detail = notRunning instanceof java.net.ConnectException || m.contains("ECONNREFUSED") || m.contains("Failed to connect")
+                    ? "refused" : notRunning.getClass().getSimpleName() + ": " + m;
             out.clear();
         }
         try {
