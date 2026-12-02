@@ -48,7 +48,7 @@ final class Services {
     /** MAGENTA TV (T-Mobile Czech Republic); TMDB lists it as "MagentaTV" where it knows it, and where it doesn't the app has no titles. */
     static final Service MAGENTA = new Service("magenta", "Magenta TV", "cz.tmobile.tvgo", "MagentaTV", "Magenta TV");
 
-    /** Kodi: no catalogue of its own on TMDB, so not in STREAMING; its titles are the ".strm" files on the drive (MyMovies.kodiTitles). */
+    /** Kodi: no catalogue of its own on TMDB, so not in STREAMING; its titles are the ".strm" files on this TV (KodiTitles). */
     static final Service KODI = new Service("kodi", "Kodi", "org.xbmc.kodi");
 
     /** Every service TV Town knows, in row order. */

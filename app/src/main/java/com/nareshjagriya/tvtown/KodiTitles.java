@@ -29,12 +29,14 @@ final class KodiTitles {
         final String type;   // "movie" or "tv"
         final int id, year;  // Kodi's own id
         final String title;
+        final String link;   // what Watch now plays: "rpc:movie:12" (Kodi's library) or "strm:<key>" (a ".strm" file)
 
-        Entry(String type, int id, String title, int year) {
+        Entry(String type, int id, String title, int year, String link) {
             this.type = type;
             this.id = id;
             this.title = title;
             this.year = year;
+            this.link = link;
         }
 
         String key() {
@@ -49,7 +51,7 @@ final class KodiTitles {
 
     /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
     static boolean possible(Context ctx) {
-        return Services.installed(ctx, Services.KODI.pkg) || Features.on(ctx, Features.MOVIES) && MyMovies.driveMounted(ctx);
+        return Services.installed(ctx, Services.KODI.pkg) || MyMovies.driveMounted(ctx);
     }
 
     /** Kodi's library now; when Kodi isn't answering, as it was last time. Blocking. */
@@ -58,8 +60,8 @@ final class KodiTitles {
         KodiLibrary.Conn c = KodiLibrary.conn(ctx);
         List<Entry> out = new ArrayList<>();
         try {
-            for (KodiLibrary.Movie m : KodiLibrary.movies(c.port, c.user, c.password)) out.add(new Entry("movie", m.id, m.title, m.year));
-            for (KodiLibrary.Show s : KodiLibrary.shows(c.port, c.user, c.password)) out.add(new Entry("tv", s.id, s.title, s.year));
+            for (KodiLibrary.Movie m : KodiLibrary.movies(c.port, c.user, c.password)) out.add(new Entry("movie", m.id, m.title, m.year, "rpc:movie:" + m.id));
+            for (KodiLibrary.Show s : KodiLibrary.shows(c.port, c.user, c.password)) out.add(new Entry("tv", s.id, s.title, s.year, "rpc:tv:" + s.id));
             JSONArray a = new JSONArray();
             for (Entry e : out) a.put(new JSONObject().put("t", e.type).put("i", e.id).put("n", e.title).put("y", e.year));
             prefs.edit().putString("library", a.toString()).apply();
@@ -81,10 +83,25 @@ final class KodiTitles {
             JSONArray a = new JSONArray(prefs.getString("library", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                out.add(new Entry(o.optString("t"), o.optInt("i"), o.optString("n"), o.optInt("y")));
+                out.add(new Entry(o.optString("t"), o.optInt("i"), o.optString("n"), o.optInt("y"), "rpc:" + o.optString("t") + ":" + o.optInt("i")));
             }
         } catch (Exception ignored) {
             // nothing kept
+        }
+        return out;
+    }
+
+    /** The ".strm" files on this TV, one entry per film and per show, newest first. Blocking. */
+    static List<Entry> strmEntries(Context ctx) {
+        List<MyMovies.Video> files = MyMovies.scanStrmFiles(ctx);
+        java.util.Collections.sort(files, (a, b) -> Long.compare(b.added, a.added));
+        java.util.Set<String> done = new java.util.HashSet<>();
+        List<Entry> out = new ArrayList<>();
+        for (MyMovies.Video v : files) {
+            MyMovies.Parsed p = MyMovies.parse(v.name, v.folder, "");
+            String key = MyMovies.matchKey(v, p);
+            if (p.title.length() < 2 || !done.add(key)) continue;
+            out.add(new Entry(p.series ? "tv" : "movie", -1, p.title, p.year, "strm:" + key));
         }
         return out;
     }
@@ -96,7 +113,9 @@ final class KodiTitles {
     static List<Tmdb.Title> load(Context ctx, int lookups) {
         Map<String, Tmdb.Title> out = new LinkedHashMap<>();
         List<Entry> todo = new ArrayList<>();
-        for (Entry e : library(ctx)) {
+        List<Entry> all = library(ctx);
+        all.addAll(strmEntries(ctx));
+        for (Entry e : all) {
             MyMovies.Match m = MyMovies.saved(ctx, e.key());
             if (m != null) add(out, m, e);
             else if (!MyMovies.missedRecently(ctx, e.key()) && todo.size() < lookups) todo.add(e);
@@ -115,7 +134,6 @@ final class KodiTitles {
                 }
             }
         }
-        for (Tmdb.Title t : MyMovies.kodiTitles(ctx, Math.min(lookups, 8))) if (!out.containsKey(t.key())) out.put(t.key(), t);
         return new ArrayList<>(out.values());
     }
 
@@ -155,7 +173,7 @@ final class KodiTitles {
         t.backdropUrl = m.backdrop;
         t.service = Services.KODI;
         t.links = new java.util.HashMap<>();
-        t.links.put(Services.KODI.key, "rpc:" + e.type + ":" + e.id);
+        t.links.put(Services.KODI.key, e.link);
         out.putIfAbsent(t.key(), t);
     }
 

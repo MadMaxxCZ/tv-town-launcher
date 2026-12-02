@@ -135,49 +135,59 @@ final class MyMovies {
         }
     }
 
-    /** Every ".strm" file on the removable drives. Blocking. */
+    /**
+     * Every ".strm" file on this TV: asked of the media index on every drive (the TV's own storage too), then looked for
+     * in the folders themselves, for the ones the index has not seen (it skips some folders). Blocking.
+     */
     static List<Video> scanStrmFiles(Context ctx) {
         List<Video> out = new ArrayList<>();
-        if (android.os.Build.VERSION.SDK_INT < 29) return out;
-        for (String vol : MediaStore.getExternalVolumeNames(ctx)) {
-            if (!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(vol)) scanStrm(ctx, vol, out);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            List<Video> indexed = new ArrayList<>();
+            for (String vol : MediaStore.getExternalVolumeNames(ctx)) scanStrm(ctx, vol, indexed);
+            for (Video v : indexed) if (seen.add(strmId(v))) out.add(v);
+        }
+        long until = System.currentTimeMillis() + 3000;
+        java.io.File[] roots = new java.io.File("/storage").listFiles();
+        for (int i = 0; roots != null && i < roots.length; i++) {
+            java.io.File root = roots[i];
+            if (root.getName().equals("self")) continue;
+            if (root.getName().equals("emulated")) root = new java.io.File(root, "0");
+            walkStrm(root, root, 0, until, out, seen);
         }
         return out;
     }
 
-    /**
-     * Kodi's films and series for Discover and Home: one title per film and per show among the ".strm" files, as
-     * TMDB knows them (up to `lookups` new names are looked up now; the rest next time). Titles with no match or no
-     * picture are left out. Blocking.
-     */
-    static List<Tmdb.Title> kodiTitles(Context ctx, int lookups) {
-        List<Tmdb.Title> out = new ArrayList<>();
-        List<Video> files = scanStrmFiles(ctx);
-        Collections.sort(files, (a, b) -> Long.compare(b.added, a.added));
-        java.util.Set<String> done = new java.util.HashSet<>();
-        for (Video v : files) {
-            Parsed p = parse(v.name, v.folder, "");
-            String key = matchKey(v, p);
-            if (!done.add(key)) continue;
-            Match m = saved(ctx, key);
-            if (m == null && lookups > 0 && !missedRecently(ctx, key)) {
-                lookups--;
-                m = find(ctx, p);
-                if (m != null) save(ctx, key, m);
-                else if (Net.online(ctx)) missed(ctx, key);
+    private static String strmId(Video v) {
+        return ((v.rel == null ? "" : v.rel) + v.name).toLowerCase(Locale.ROOT);
+    }
+
+    /** Looks for ".strm" files below a folder (seven levels, three seconds at most; hidden folders and Android's are left). */
+    private static void walkStrm(java.io.File root, java.io.File dir, int depth, long until, List<Video> out, java.util.Set<String> seen) {
+        java.io.File[] list = dir.listFiles();
+        if (list == null || depth > 7 || System.currentTimeMillis() > until) return;
+        for (java.io.File f : list) {
+            String name = f.getName();
+            if (f.isDirectory()) {
+                if (!name.startsWith(".") && !name.equals("Android")) walkStrm(root, f, depth + 1, until, out, seen);
+            } else if (isStrm(name) && !SKIP.matcher(name).find()) {
+                String rel = f.getParentFile().getAbsolutePath().substring(root.getAbsolutePath().length()).replaceAll("^/+", "");
+                rel = rel.isEmpty() ? "" : rel + "/";
+                if (ownFolder(rel)) continue;
+                Video v = new Video();
+                v.name = name;
+                v.size = f.length();
+                v.added = f.lastModified() / 1000;
+                v.volume = root.getName();
+                v.rel = rel;
+                v.folder = folderName(rel);
+                v.uri = Uri.fromFile(f);
+                if (seen.add(strmId(v))) out.add(v);
             }
-            if (m == null || m.id <= 0) continue;
-            Tmdb.Title t = m.title();
-            t.backdropUrl = m.backdrop;
-            t.service = Services.KODI;
-            t.links = new java.util.HashMap<>();
-            t.links.put(Services.KODI.key, "strm:" + key);   // which file(s) Watch now plays
-            out.add(t);
         }
-        return out;
     }
 
-    /** The file to play for a Kodi title (its key from kodiTitles): a film's file, or a show's first unwatched episode. */
+    /** The file to play for a Kodi title (its link from KodiTitles): a film's file, or a show's first unwatched episode. */
     @Nullable
     static Video strmFor(Context ctx, @Nullable String link) {
         if (link == null || !link.startsWith("strm:")) return null;
