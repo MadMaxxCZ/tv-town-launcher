@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * Back up and restore everything you set up, in one file (tv-town-backup.json): Customize, the content style,
  * country and languages, the app row, the Random cards you changed, your watched list and ratings, My Movies'
- * matches, tags, favourites and resume points, My Music's song details, and the keys you added. Caches are left out.
+ * matches, tags, favourites and resume points, My Music's song details, and the keys you added (TMDB, the Kodi web server password). Caches are left out.
  *
  * The file goes on a plugged-in drive when there is one (so it moves to another TV with the drive, and survives
  * reinstalling TV Town), else in Downloads/TV Town on the TV. Restore looks in the same places, and still reads an old
@@ -40,7 +40,7 @@ final class Backup {
     private static final String APP = "TV Town";
 
     /** The settings files kept; the rest are caches TV Town fills again by itself. */
-    static final String[] FILES = {"home", "keys", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search"};
+    static final String[] FILES = {"home", "keys", "kodi", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search"};
 
     /** Not carried to another TV: what belongs to this TV or this copy of TV Town. */
     private static final Set<String> SKIP = new HashSet<>(java.util.Arrays.asList("update_checked", "update_announced"));
