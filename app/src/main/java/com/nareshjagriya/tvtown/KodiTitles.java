@@ -1,0 +1,169 @@
+package com.nareshjagriya.tvtown;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+
+/**
+ * Kodi's films and series as TMDB titles, for Discover and Home: the library Kodi lists over its JSON-RPC (kept for the
+ * times Kodi isn't running), then the ".strm" files on the drive. Each name is looked up on TMDB once and remembered.
+ */
+final class KodiTitles {
+
+    private KodiTitles() {
+    }
+
+    /** One film or series in Kodi's library. */
+    static final class Entry {
+        final String type;   // "movie" or "tv"
+        final int id, year;  // Kodi's own id
+        final String title;
+
+        Entry(String type, int id, String title, int year) {
+            this.type = type;
+            this.id = id;
+            this.title = title;
+            this.year = year;
+        }
+
+        String key() {
+            return "kodi:" + type + ":" + Songs.squash(title) + ":" + year;
+        }
+    }
+
+    /** True when there may be something: Kodi is on this TV, or a drive is plugged in. */
+    static boolean possible(Context ctx) {
+        return Services.installed(ctx, Services.KODI.pkg) || Features.on(ctx, Features.MOVIES) && MyMovies.driveMounted(ctx);
+    }
+
+    /** Kodi's library now; when Kodi isn't answering, as it was last time. Blocking. */
+    static List<Entry> library(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences("kodi", Context.MODE_PRIVATE);
+        KodiLibrary.Conn c = KodiLibrary.conn(ctx);
+        List<Entry> out = new ArrayList<>();
+        try {
+            for (KodiLibrary.Movie m : KodiLibrary.movies(c.port, c.user, c.password)) out.add(new Entry("movie", m.id, m.title, m.year));
+            for (KodiLibrary.Show s : KodiLibrary.shows(c.port, c.user, c.password)) out.add(new Entry("tv", s.id, s.title, s.year));
+            JSONArray a = new JSONArray();
+            for (Entry e : out) a.put(new JSONObject().put("t", e.type).put("i", e.id).put("n", e.title).put("y", e.year));
+            prefs.edit().putString("library", a.toString()).apply();
+            return out;
+        } catch (Exception notRunning) {
+            out.clear();
+        }
+        try {
+            JSONArray a = new JSONArray(prefs.getString("library", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                out.add(new Entry(o.optString("t"), o.optInt("i"), o.optString("n"), o.optInt("y")));
+            }
+        } catch (Exception ignored) {
+            // nothing kept
+        }
+        return out;
+    }
+
+    /**
+     * Everything of Kodi's that TMDB knows, with a picture. Up to `lookups` names not looked up before are looked up
+     * now (four at a time); the rest come next time. Blocking.
+     */
+    static List<Tmdb.Title> load(Context ctx, int lookups) {
+        Map<String, Tmdb.Title> out = new LinkedHashMap<>();
+        List<Entry> todo = new ArrayList<>();
+        for (Entry e : library(ctx)) {
+            MyMovies.Match m = MyMovies.saved(ctx, e.key());
+            if (m != null) add(out, m, e);
+            else if (!MyMovies.missedRecently(ctx, e.key()) && todo.size() < lookups) todo.add(e);
+        }
+        if (!todo.isEmpty()) {
+            ExecutorService pool = Work.pool(4);
+            List<Future<MyMovies.Match>> jobs = new ArrayList<>();
+            for (Entry e : todo) jobs.add(pool.submit(() -> lookUp(ctx, e)));
+            pool.shutdown();
+            for (int i = 0; i < jobs.size(); i++) {
+                try {
+                    MyMovies.Match m = jobs.get(i).get();
+                    if (m != null) add(out, m, todo.get(i));
+                } catch (Exception ignored) {
+                    // next time
+                }
+            }
+        }
+        for (Tmdb.Title t : MyMovies.kodiTitles(ctx, Math.min(lookups, 8))) if (!out.containsKey(t.key())) out.put(t.key(), t);
+        return new ArrayList<>(out.values());
+    }
+
+    @Nullable
+    private static MyMovies.Match lookUp(Context ctx, Entry e) {
+        MyMovies.Parsed p = new MyMovies.Parsed();
+        p.title = e.title;
+        p.year = e.year;
+        p.series = "tv".equals(e.type);
+        try {
+            List<Tmdb.Title> found = Tmdb.searchType(ctx, e.type, e.title, e.year);
+            if (found.isEmpty() && e.year > 0) found = Tmdb.searchType(ctx, e.type, e.title, 0);
+            if (found.isEmpty()) {
+                if (Net.online(ctx)) MyMovies.missed(ctx, e.key());
+                return null;
+            }
+            Tmdb.Title t = MyMovies.best(found, p);
+            MyMovies.Match m = new MyMovies.Match();
+            m.type = t.type;
+            m.id = t.id;
+            m.title = t.title;
+            m.overview = t.overview;
+            m.poster = t.poster();
+            m.backdrop = t.backdrop();
+            m.year = t.year;
+            MyMovies.save(ctx, e.key(), m);
+            return m;
+        } catch (Exception ex) {
+            return null;   // offline: next time
+        }
+    }
+
+    private static void add(Map<String, Tmdb.Title> out, MyMovies.Match m, Entry e) {
+        if (m.id <= 0 || m.poster == null && m.backdrop == null) return;
+        Tmdb.Title t = m.title();
+        t.detailed = false;   // runtime, genres and trailer are fetched when the title is opened
+        t.backdropUrl = m.backdrop;
+        t.service = Services.KODI;
+        t.links = new java.util.HashMap<>();
+        t.links.put(Services.KODI.key, "rpc:" + e.type + ":" + e.id);
+        out.putIfAbsent(t.key(), t);
+    }
+
+    /** Plays a library entry in Kodi over its JSON-RPC, trying for a while: Kodi may still be starting. */
+    static void playWhenReady(Context ctx, String type, int id) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            KodiLibrary.Conn c = KodiLibrary.conn(app);
+            for (int i = 0; i < 12; i++) {
+                try {
+                    if ("tv".equals(type)) KodiLibrary.playShow(c.port, c.user, c.password, id);
+                    else KodiLibrary.play(c.port, c.user, c.password, id);
+                    return;
+                } catch (KodiLibrary.Denied denied) {
+                    return;
+                } catch (Exception notYet) {
+                    try {
+                        Thread.sleep(1500);
+                    } catch (InterruptedException stop) {
+                        return;
+                    }
+                }
+            }
+        }, "kodi-play").start();
+    }
+}

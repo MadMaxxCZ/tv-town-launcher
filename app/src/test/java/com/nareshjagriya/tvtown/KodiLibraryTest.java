@@ -33,4 +33,16 @@ public class KodiLibraryTest {
         assertEquals(3, got.get(0).id);
         assertEquals("Mine", got.get(0).title);
     }
+
+    @Test
+    public void picksTheNextEpisodeToPlay() throws Exception {
+        org.json.JSONArray eps = new org.json.JSONArray("[{\"episodeid\":12,\"season\":2,\"episode\":1,\"playcount\":0},"
+                + "{\"episodeid\":11,\"season\":1,\"episode\":2,\"playcount\":0},"
+                + "{\"episodeid\":10,\"season\":1,\"episode\":1,\"playcount\":3}]");
+        assertEquals(11, KodiLibrary.nextEpisode(eps));
+        org.json.JSONArray all = new org.json.JSONArray("[{\"episodeid\":5,\"season\":1,\"episode\":2,\"playcount\":1},"
+                + "{\"episodeid\":4,\"season\":1,\"episode\":1,\"playcount\":1}]");
+        assertEquals(4, KodiLibrary.nextEpisode(all));
+        assertEquals(-1, KodiLibrary.nextEpisode(new org.json.JSONArray()));
+    }
 }

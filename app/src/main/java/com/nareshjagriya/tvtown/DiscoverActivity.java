@@ -244,11 +244,11 @@ public class DiscoverActivity extends Activity {
                 return;
             }
             if (e.id.equals(DiscoverKinds.NEW)) becauseYouWatched(e);
-            if (Features.on(ctx, Features.MOVIES) && MyMovies.driveMounted(ctx)) {   // Kodi's films and series: the ".strm" files on the drive
+            if (KodiTitles.possible(ctx)) {   // Kodi's films and series: its library, and the ".strm" files on the drive
                 final String genre = kind != null && kind.genre ? kind.name.toLowerCase(java.util.Locale.ROOT) : null;
                 e.rows.add(new Shelf("Kodi", () -> {
                     List<Tmdb.Title> out = new ArrayList<>();
-                    for (Tmdb.Title t : MyMovies.kodiTitles(ctx, 8)) {
+                    for (Tmdb.Title t : KodiTitles.load(ctx, 24)) {
                         if (!typeOk(t) || !hasPicture(t)) continue;
                         if (genre != null && !t.genres.toLowerCase(java.util.Locale.ROOT).contains(genre)) continue;
                         out.add(t);
@@ -263,6 +263,11 @@ public class DiscoverActivity extends Activity {
                     l = () -> {
                         List<Tmdb.Title> out = new ArrayList<>();
                         for (Tmdb.Title t : Catalog.newOn(ctx, one, 30)) if (typeOk(t) && hasPicture(t)) out.add(t);
+                        if (out.size() < 6) {   // a quiet month on this app (SkyShowtime's films are mostly older): half a year
+                            java.util.Set<String> have = new java.util.HashSet<>();
+                            for (Tmdb.Title t : out) have.add(t.key());
+                            for (Tmdb.Title t : Catalog.newOn(ctx, one, 180)) if (typeOk(t) && hasPicture(t) && have.add(t.key())) out.add(t);
+                        }
                         return out;
                     };
                 } else l = () -> discover(cat, s, code);

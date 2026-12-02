@@ -608,10 +608,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     /** A few of Kodi's films and series (the drive's ".strm" files, already matched to TMDB) among the top pictures. */
     private List<Tmdb.Title> withKodi(List<Tmdb.Title> list) {
         Context ctx = getContext();
-        if (!Features.on(ctx, Features.MOVIES) || !MyMovies.driveMounted(ctx)) return list;
+        if (!KodiTitles.possible(ctx)) return list;
         List<Tmdb.Title> out = new ArrayList<>(list);
         int at = Math.min(2, out.size()), added = 0;
-        for (Tmdb.Title t : MyMovies.kodiTitles(ctx, 0)) {   // no lookups here: Discover's Kodi row and My Movies do those
+        for (Tmdb.Title t : KodiTitles.load(ctx, 0)) {   // no lookups here: Discover's Kodi row and My Movies do those
             if (t.backdropUrl == null || added >= 3) continue;
             out.add(Math.min(at, out.size()), t);
             at += 3;

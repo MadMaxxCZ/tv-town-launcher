@@ -311,6 +311,8 @@ final class DeepLinks {
         final Outcome outcome;
         @Nullable
         MyMovies.Video file;   // a Kodi ".strm" file this plan plays
+        @Nullable
+        Runnable after;        // started with the intent: tells Kodi what to play (a title of its library)
 
         Plan(@Nullable Intent intent, Outcome outcome) {
             this.intent = intent;
@@ -320,6 +322,7 @@ final class DeepLinks {
         /** Call when the intent is started: a Kodi file is then "in progress", so Continue watching on Home has it. */
         void launched(Context ctx) {
             if (file != null) MyMovies.started(ctx, file);
+            if (after != null) after.run();
         }
     }
 
@@ -355,7 +358,21 @@ final class DeepLinks {
 
     /** A title from the drive's Kodi ".strm" files: the file's link in Kodi, or Kodi itself when it can't take the link. */
     private static Plan kodiPlan(Context ctx, Tmdb.Title t, PackageManager pm) {
-        MyMovies.Video v = MyMovies.strmFor(ctx, t.links != null ? t.links.get(Services.KODI.key) : null);
+        String link = t.links != null ? t.links.get(Services.KODI.key) : null;
+        if (link != null && link.startsWith("rpc:")) {   // a title of Kodi's library: Kodi opens, then is told what to play
+            String[] part = link.split(":");
+            if (part.length == 3 && part[2].matches("\\d+")) {
+                for (Intent i : MyMovies.kodiWays(ctx, null, t.title)) {
+                    if (i.resolveActivity(pm) == null) continue;
+                    Plan plan = new Plan(i, Outcome.TITLE);
+                    final Context app = ctx.getApplicationContext();
+                    plan.after = () -> KodiTitles.playWhenReady(app, part[1], Integer.parseInt(part[2]));
+                    return plan;
+                }
+            }
+            return new Plan(null, Outcome.NOTHING);
+        }
+        MyMovies.Video v = MyMovies.strmFor(ctx, link);
         String target = v != null ? MyMovies.readStrm(ctx, v.uri) : null;
         boolean first = true;
         for (Intent i : MyMovies.kodiWays(ctx, target, t.title)) {

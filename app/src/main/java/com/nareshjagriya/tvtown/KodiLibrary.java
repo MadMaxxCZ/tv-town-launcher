@@ -35,6 +35,34 @@ final class KodiLibrary {
         }
     }
 
+    static final class Show {
+        final int id, year;
+        final String title;
+
+        Show(int id, String title, int year) {
+            this.id = id;
+            this.title = title;
+            this.year = year;
+        }
+    }
+
+    /** Where Kodi's web server is, and the name and password chosen for it (Connection, in Kodi's list). */
+    static final class Conn {
+        final int port;
+        final String user, password;
+
+        Conn(int port, String user, String password) {
+            this.port = port;
+            this.user = user;
+            this.password = password;
+        }
+    }
+
+    static Conn conn(android.content.Context ctx) {
+        android.content.SharedPreferences p = ctx.getSharedPreferences("kodi", android.content.Context.MODE_PRIVATE);
+        return new Conn(p.getInt("port", 8080), p.getString("user", "kodi"), p.getString("password", ""));
+    }
+
     /** Kodi refused the name or password. */
     static final class Denied extends IOException {
         Denied() {
@@ -67,6 +95,46 @@ final class KodiLibrary {
                 .put("properties", new JSONArray().put("title").put("year").put("file"))
                 .put("sort", new JSONObject().put("method", "title").put("order", "ascending"));
         return parse(call(port, user, password, "VideoLibrary.GetMovies", params).getJSONObject("result"));
+    }
+
+    static List<Show> shows(int port, String user, String password) throws Exception {
+        JSONObject params = new JSONObject()
+                .put("properties", new JSONArray().put("title").put("year"))
+                .put("sort", new JSONObject().put("method", "title").put("order", "ascending"));
+        JSONArray list = call(port, user, password, "VideoLibrary.GetTVShows", params).getJSONObject("result").optJSONArray("tvshows");
+        List<Show> out = new ArrayList<>();
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o != null) out.add(new Show(o.optInt("tvshowid"), o.optString("title", o.optString("label")), o.optInt("year")));
+        }
+        return out;
+    }
+
+    /** The episode of a show to play next: the first one not watched yet (by season, then number), else the first. */
+    static int nextEpisode(JSONArray episodes) {
+        int best = -1, bestKey = Integer.MAX_VALUE, first = -1, firstKey = Integer.MAX_VALUE;
+        for (int i = 0; episodes != null && i < episodes.length(); i++) {
+            JSONObject e = episodes.optJSONObject(i);
+            if (e == null) continue;
+            int key = e.optInt("season") * 100_000 + e.optInt("episode");
+            if (key < firstKey) {
+                firstKey = key;
+                first = e.optInt("episodeid", -1);
+            }
+            if (e.optInt("playcount") == 0 && key < bestKey) {
+                bestKey = key;
+                best = e.optInt("episodeid", -1);
+            }
+        }
+        return best >= 0 ? best : first;
+    }
+
+    static void playShow(int port, String user, String password, int showId) throws Exception {
+        JSONObject params = new JSONObject().put("tvshowid", showId)
+                .put("properties", new JSONArray().put("season").put("episode").put("playcount"));
+        int id = nextEpisode(call(port, user, password, "VideoLibrary.GetEpisodes", params).getJSONObject("result").optJSONArray("episodes"));
+        if (id < 0) throw new IOException("no episodes");
+        call(port, user, password, "Player.Open", new JSONObject().put("item", new JSONObject().put("episodeid", id)));
     }
 
     static void play(int port, String user, String password, int movieId) throws Exception {
