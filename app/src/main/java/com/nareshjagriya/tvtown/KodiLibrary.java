@@ -137,6 +137,17 @@ final class KodiLibrary {
         call(port, user, password, "Player.Open", new JSONObject().put("item", new JSONObject().put("episodeid", id)));
     }
 
+    /** How many players Kodi has running (0: nothing is playing). */
+    static int activePlayers(int port, String user, String password) throws Exception {
+        JSONArray a = call(port, user, password, "Player.GetActivePlayers", new JSONObject()).optJSONArray("result");
+        return a == null ? 0 : a.length();
+    }
+
+    /** Plays an address or file by itself, as Kodi would from its own screens ("plugin://…" links too). */
+    static void playFile(int port, String user, String password, String file) throws Exception {
+        call(port, user, password, "Player.Open", new JSONObject().put("item", new JSONObject().put("file", file)));
+    }
+
     static void play(int port, String user, String password, int movieId) throws Exception {
         call(port, user, password, "Player.Open",
                 new JSONObject().put("item", new JSONObject().put("movieid", movieId)));

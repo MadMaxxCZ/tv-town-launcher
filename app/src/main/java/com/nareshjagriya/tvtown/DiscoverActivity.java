@@ -253,7 +253,7 @@ public class DiscoverActivity extends Activity {
                         if (genre != null && !t.genres.toLowerCase(java.util.Locale.ROOT).contains(genre)) continue;
                         out.add(t);
                     }
-                    if (out.isEmpty()) post(this::kodiTrouble);
+                    if (out.isEmpty() || "denied".equals(KodiTitles.problem)) post(this::kodiTrouble);
                     return out;
                 }));
             }
@@ -362,6 +362,7 @@ public class DiscoverActivity extends Activity {
                     focusChanged();   // the rows load again, Kodi's with the new password
                 });
             } else {
+                if (KodiTitles.matched > 0) return;   // Kodi's closed, but the files are there and shown
                 int found = KodiTitles.strmFound;
                 String text;
                 if (found > 0) {   // there are files, but none came out with a picture

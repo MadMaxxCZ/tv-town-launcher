@@ -185,6 +185,34 @@ final class KodiTitles {
         out.putIfAbsent(t.key(), t);
     }
 
+    /**
+     * Backs up the intent that opens a ".strm" file in Kodi: a few seconds later, when Kodi is up but plays nothing, it is
+     * told over its JSON-RPC to play the link inside (a "plugin://" one too). Needs Kodi's web server (and its password,
+     * once, in Discover); without that nothing more happens.
+     */
+    static void playLinkIfIdle(Context ctx, String link) {
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            KodiLibrary.Conn c = KodiLibrary.conn(app);
+            try {
+                Thread.sleep(6000);
+                for (int i = 0; i < 8; i++) {
+                    try {
+                        if (KodiLibrary.activePlayers(c.port, c.user, c.password) == 0) KodiLibrary.playFile(c.port, c.user, c.password, link);
+                        return;
+                    } catch (KodiLibrary.Denied denied) {
+                        android.util.Log.w("TVTown", "Kodi refused the web server password");
+                        return;
+                    } catch (Exception notYet) {
+                        Thread.sleep(1500);
+                    }
+                }
+            } catch (InterruptedException stop) {
+                // gone
+            }
+        }, "kodi-link").start();
+    }
+
     /** Plays a library entry in Kodi over its JSON-RPC, trying for a while: Kodi may still be starting. */
     static void playWhenReady(Context ctx, String type, int id) {
         final Context app = ctx.getApplicationContext();

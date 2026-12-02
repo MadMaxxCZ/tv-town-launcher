@@ -146,6 +146,7 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
                     try {
                         if (kodi) Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
                         startActivity(way);
+                        if (kodi && target != null) KodiTitles.playLinkIfIdle(this, target);
                         if (closeAfter) finish();
                         return;
                     } catch (ActivityNotFoundException | SecurityException ignored) {
