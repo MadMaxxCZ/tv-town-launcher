@@ -142,29 +142,14 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
             String target = MyMovies.readStrm(this, video.uri);
             handler.post(() -> {
                 boolean kodi = Services.installed(this, KODI);
-                if (target != null) {
-                    Intent play = new Intent(Intent.ACTION_VIEW).putExtra("title", title);
-                    if (target.matches("(?i)^https?://.*")) play.setDataAndType(android.net.Uri.parse(target), "video/*");
-                    else play.setData(android.net.Uri.parse(target));
-                    if (kodi) play.setPackage(KODI);
+                for (Intent way : MyMovies.kodiWays(this, target, title)) {
                     try {
                         if (kodi) Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
-                        startActivity(play);
+                        startActivity(way);
                         if (closeAfter) finish();
                         return;
                     } catch (ActivityNotFoundException | SecurityException ignored) {
-                        // Kodi (or a player) can't take this kind of link: Kodi itself, next
-                    }
-                }
-                Intent open = kodi ? getPackageManager().getLaunchIntentForPackage(KODI) : null;
-                if (open != null && kodi) {
-                    try {
-                        Toast.makeText(this, getString(R.string.opening_in, "Kodi"), Toast.LENGTH_SHORT).show();
-                        startActivity(open);
-                        if (closeAfter) finish();
-                        return;
-                    } catch (ActivityNotFoundException | SecurityException ignored) {
-                        // not available, below
+                        // Kodi (or a player) can't take this: the next way
                     }
                 }
                 Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();

@@ -318,6 +318,7 @@ final class DeepLinks {
     /** Decides how to open a title on a service. Runs the Wikidata lookup: call off the main thread. */
     static Plan plan(Context ctx, Tmdb.Title t, Services.Service s) {
         PackageManager pm = ctx.getPackageManager();
+        if (s == Services.KODI) return kodiPlan(ctx, t, pm);
         if (Services.installed(ctx, s.pkg)) {
             // JustWatch titles already carry their page in the app; others are looked up on Wikidata.
             String direct = t.links != null ? t.links.get(s.key) : null;
@@ -342,6 +343,18 @@ final class DeepLinks {
         }
         Intent store = playStore(ctx, s.pkg);
         return store != null ? new Plan(store, Outcome.STORE) : new Plan(null, Outcome.NOTHING);
+    }
+
+    /** A title from the drive's Kodi ".strm" files: the file's link in Kodi, or Kodi itself when it can't take the link. */
+    private static Plan kodiPlan(Context ctx, Tmdb.Title t, PackageManager pm) {
+        MyMovies.Video v = MyMovies.strmFor(ctx, t.links != null ? t.links.get(Services.KODI.key) : null);
+        String target = v != null ? MyMovies.readStrm(ctx, v.uri) : null;
+        boolean first = true;
+        for (Intent i : MyMovies.kodiWays(ctx, target, t.title)) {
+            if (i.resolveActivity(pm) != null) return new Plan(i, first && target != null ? Outcome.TITLE : Outcome.APP);
+            first = false;
+        }
+        return new Plan(null, Outcome.NOTHING);
     }
 
     /** The app's Play Store page, or null when there is no store on the TV. */

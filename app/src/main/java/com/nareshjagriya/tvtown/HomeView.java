@@ -602,6 +602,25 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     private List<Tmdb.Title> newThisWeek(List<Services.Service> mine) throws java.io.IOException {
+        return withKodi(newOnApps(mine));
+    }
+
+    /** A few of Kodi's films and series (the drive's ".strm" files, already matched to TMDB) among the top pictures. */
+    private List<Tmdb.Title> withKodi(List<Tmdb.Title> list) {
+        Context ctx = getContext();
+        if (!Features.on(ctx, Features.MOVIES) || !MyMovies.driveMounted(ctx)) return list;
+        List<Tmdb.Title> out = new ArrayList<>(list);
+        int at = Math.min(2, out.size()), added = 0;
+        for (Tmdb.Title t : MyMovies.kodiTitles(ctx, 0)) {   // no lookups here: Discover's Kodi row and My Movies do those
+            if (t.backdropUrl == null || added >= 3) continue;
+            out.add(Math.min(at, out.size()), t);
+            at += 3;
+            added++;
+        }
+        return out;
+    }
+
+    private List<Tmdb.Title> newOnApps(List<Services.Service> mine) throws java.io.IOException {
         List<Tmdb.Title> picked = topPicks(mine);   // Customize → Home → Top picture shows
         if (picked != null) return picked;
         List<Tmdb.Title> list = reallyNew(Catalog.newOn(getContext(), mine, 7));

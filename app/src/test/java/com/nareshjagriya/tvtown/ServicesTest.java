@@ -44,4 +44,10 @@ public class ServicesTest {
         assertSame(Services.MAGENTA, Services.byPackage("cz.tmobile.tvgo"));
         assertTrue(Services.matches(Services.MAGENTA, "MagentaTV"));
     }
+
+    @Test
+    public void kodiIsNotAStreamingCatalogue() {
+        assertSame(null, Services.byPackage("org.xbmc.kodi"));
+        assertFalse(Services.matches(Services.KODI, "Netflix"));
+    }
 }

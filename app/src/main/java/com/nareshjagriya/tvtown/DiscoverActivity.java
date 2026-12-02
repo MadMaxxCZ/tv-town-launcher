@@ -244,6 +244,18 @@ public class DiscoverActivity extends Activity {
                 return;
             }
             if (e.id.equals(DiscoverKinds.NEW)) becauseYouWatched(e);
+            if (Features.on(ctx, Features.MOVIES) && MyMovies.driveMounted(ctx)) {   // Kodi's films and series: the ".strm" files on the drive
+                final String genre = kind != null && kind.genre ? kind.name.toLowerCase(java.util.Locale.ROOT) : null;
+                e.rows.add(new Shelf("Kodi", () -> {
+                    List<Tmdb.Title> out = new ArrayList<>();
+                    for (Tmdb.Title t : MyMovies.kodiTitles(ctx, 8)) {
+                        if (!typeOk(t) || !hasPicture(t)) continue;
+                        if (genre != null && !t.genres.toLowerCase(java.util.Locale.ROOT).contains(genre)) continue;
+                        out.add(t);
+                    }
+                    return out;
+                }));
+            }
             for (Services.Service s : Services.installedOrPopular(ctx)) {
                 Loader l;
                 if (e.id.equals(DiscoverKinds.NEW)) {

@@ -2,6 +2,7 @@ package com.nareshjagriya.tvtown;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
@@ -132,6 +133,86 @@ final class MyMovies {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Every ".strm" file on the removable drives. Blocking. */
+    static List<Video> scanStrmFiles(Context ctx) {
+        List<Video> out = new ArrayList<>();
+        if (android.os.Build.VERSION.SDK_INT < 29) return out;
+        for (String vol : MediaStore.getExternalVolumeNames(ctx)) {
+            if (!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(vol)) scanStrm(ctx, vol, out);
+        }
+        return out;
+    }
+
+    /**
+     * Kodi's films and series for Discover and Home: one title per film and per show among the ".strm" files, as
+     * TMDB knows them (up to `lookups` new names are looked up now; the rest next time). Titles with no match or no
+     * picture are left out. Blocking.
+     */
+    static List<Tmdb.Title> kodiTitles(Context ctx, int lookups) {
+        List<Tmdb.Title> out = new ArrayList<>();
+        List<Video> files = scanStrmFiles(ctx);
+        Collections.sort(files, (a, b) -> Long.compare(b.added, a.added));
+        java.util.Set<String> done = new java.util.HashSet<>();
+        for (Video v : files) {
+            Parsed p = parse(v.name, v.folder, "");
+            String key = matchKey(v, p);
+            if (!done.add(key)) continue;
+            Match m = saved(ctx, key);
+            if (m == null && lookups > 0 && !missedRecently(ctx, key)) {
+                lookups--;
+                m = find(ctx, p);
+                if (m != null) save(ctx, key, m);
+                else if (Net.online(ctx)) missed(ctx, key);
+            }
+            if (m == null || m.id <= 0) continue;
+            Tmdb.Title t = m.title();
+            t.backdropUrl = m.backdrop;
+            t.service = Services.KODI;
+            t.links = new java.util.HashMap<>();
+            t.links.put(Services.KODI.key, "strm:" + key);   // which file(s) Watch now plays
+            out.add(t);
+        }
+        return out;
+    }
+
+    /** The file to play for a Kodi title (its key from kodiTitles): a film's file, or a show's first unwatched episode. */
+    @Nullable
+    static Video strmFor(Context ctx, @Nullable String link) {
+        if (link == null || !link.startsWith("strm:")) return null;
+        String key = link.substring(5);
+        List<Video> hits = new ArrayList<>();
+        for (Video v : scanStrmFiles(ctx)) if (matchKey(v, parse(v.name, v.folder, "")).equals(key)) hits.add(v);
+        if (hits.isEmpty()) return null;
+        Collections.sort(hits, (a, b) -> {
+            Parsed pa = parse(a.name, a.folder, ""), pb = parse(b.name, b.folder, "");
+            return pa.season != pb.season ? pa.season - pb.season : pa.episode - pb.episode;
+        });
+        for (Video v : hits) if (!seen(ctx, v)) return v;
+        return hits.get(0);
+    }
+
+    /**
+     * Ways to play a ".strm" file's link, best first: Kodi (or any player) on the link, then Kodi itself when it can't
+     * take that link (an add-on's "plugin://" address). Empty when there is neither.
+     */
+    static List<Intent> kodiWays(Context ctx, @Nullable String target, String title) {
+        List<Intent> ways = new ArrayList<>();
+        boolean kodi = Services.installed(ctx, Services.KODI.pkg);
+        if (target != null) {
+            Intent play = new Intent(Intent.ACTION_VIEW).putExtra("title", title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (target.matches("(?i)^https?://.*")) play.setDataAndType(Uri.parse(target), "video/*");
+            else play.setData(Uri.parse(target));
+            if (kodi) play.setPackage(Services.KODI.pkg);
+            ways.add(play);
+        }
+        if (kodi) {
+            Intent open = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(Services.KODI.pkg);
+            if (open == null) open = ctx.getPackageManager().getLaunchIntentForPackage(Services.KODI.pkg);
+            if (open != null) ways.add(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        return ways;
     }
 
     /** The ".strm" files on a drive, whatever their size (the index files them as plain files, not videos). */
