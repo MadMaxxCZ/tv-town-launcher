@@ -338,7 +338,9 @@ final class TvTools {
             }
         } catch (RuntimeException noList) {
             // not allowed, or this TV has no Watch Next
+            android.util.Log.w("TVTown", (saved ? "watchlist" : "watch next") + " not read: " + noList);
         }
+        android.util.Log.i("TVTown", (saved ? "watchlist" : "watch next") + ": " + list.size() + " items " + titles(list));
         if (!saved && list.size() < max) {   // then the apps' own L10n.t("Continue watching") rows on the TV's home
             java.util.Set<String> have = new java.util.HashSet<>();
             for (Watching w : list) have.add(w.pkg + "|" + w.title.toLowerCase(Locale.ROOT));
@@ -348,6 +350,12 @@ final class TvTools {
             }
         }
         return list;
+    }
+
+    private static String titles(List<Watching> l) {
+        StringBuilder b = new StringBuilder("[");
+        for (Watching w : l) b.append(w.app).append(": ").append(w.title).append("; ");
+        return b.append("]").toString();
     }
 
     /** An item an app labels as one to carry on with: its words start "Continue watching", "Resume" or "Keep watching". */
@@ -387,9 +395,13 @@ final class TvTools {
                 rows.put(number(ch, TvContract.Channels._ID, -1), new String[]{pkg, field(ch, TvContract.Channels.COLUMN_DISPLAY_NAME)});
             }
         } catch (RuntimeException notAllowed) {
+            android.util.Log.w("TVTown", "app rows not read: " + notAllowed);
             return out;
         }
-        if (rows.isEmpty()) return out;
+        if (rows.isEmpty()) {
+            android.util.Log.i("TVTown", "app rows: the TV lists no rows from your apps");
+            return out;
+        }
         try (Cursor row = c.getContentResolver().query(TvContract.PreviewPrograms.CONTENT_URI, null, null, null, null)) {
             while (row != null && out.size() < max && row.moveToNext()) {
                 String[] in = rows.get(number(row, TvContract.PreviewPrograms.COLUMN_CHANNEL_ID, -1));
