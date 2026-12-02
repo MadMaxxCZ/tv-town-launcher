@@ -253,7 +253,8 @@ public class DiscoverActivity extends Activity {
                         if (genre != null && !t.genres.toLowerCase(java.util.Locale.ROOT).contains(genre)) continue;
                         out.add(t);
                     }
-                    if (out.isEmpty() || "denied".equals(KodiTitles.problem)) post(this::kodiTrouble);
+                    final boolean none = out.isEmpty();
+                    post(() -> kodiAfterLoad(none));
                     return out;
                 }));
             }
@@ -346,34 +347,43 @@ public class DiscoverActivity extends Activity {
             return out;
         }
 
-        private boolean kodiTold;
+        private boolean kodiTold, kodiAsked;
 
-        /** Kodi is on this TV but its library can't be read: say why, once, and ask for the password when it is wrong. */
-        private void kodiTrouble() {
-            String why = KodiTitles.problem;
-            if (kodiTold || why == null || !Services.installed(act, Services.KODI.pkg)) return;
-            kodiTold = true;
-            if ("denied".equals(why)) {
-                TextBox.ask(act, L10n.t("Kodi's web server password"), "", "", L10n.t("Save"), pw -> {
-                    if (pw == null) return;
-                    act.getSharedPreferences("kodi", android.content.Context.MODE_PRIVATE).edit().putString("password", pw).apply();
-                    kodiTold = false;
-                    buildKinds();
-                    focusChanged();   // the rows load again, Kodi's with the new password
-                });
-            } else {
-                if (KodiTitles.matched > 0) return;   // Kodi's closed, but the files are there and shown
-                int found = KodiTitles.strmFound;
-                String text;
-                if (found > 0) {   // there are files, but none came out with a picture
-                    text = L10n.t("Kodi: found ") + found + L10n.t(" .strm files, but TMDB knew none of them. Check the TMDB key and the internet (Settings), and the file names.");
-                } else if ("refused".equals(KodiTitles.detail)) {
-                    text = L10n.t("Kodi: no .strm files found on this TV, and Kodi is closed (its library is only readable while Kodi is open).");
-                } else {
-                    text = L10n.t("Kodi: no .strm files found on this TV, and Kodi's web server gave an error: ") + KodiTitles.detail;
-                }
-                android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
+        /** After Kodi's row loaded: the web server's password, asked once (and again when Kodi refused it); else why it's empty. */
+        private void kodiAfterLoad(boolean empty) {
+            if (!Services.installed(act, Services.KODI.pkg)) return;
+            android.content.SharedPreferences kp = act.getSharedPreferences("kodi", android.content.Context.MODE_PRIVATE);
+            if ("denied".equals(KodiTitles.problem) || kp.getBoolean("need_password", false) || !kp.getBoolean("asked", false)) {
+                if (kodiAsked) return;
+                kodiAsked = true;
+                TextBox.ask(act, L10n.t("Kodi's web server password (Kodi: Settings → Services → Control). Leave empty if it has none."), "",
+                        kp.getString("password", ""), L10n.t("Save"), pw -> {
+                            if (pw == null) return;
+                            kp.edit().putString("password", pw.trim()).putBoolean("asked", true).putBoolean("need_password", false).apply();
+                            kodiTold = false;
+                            buildKinds();
+                            focusChanged();   // the rows load again, Kodi's with the new password
+                        });
+            } else if (empty) {
+                kodiTrouble();
             }
+        }
+
+        /** Kodi's row is empty: say why, once. */
+        private void kodiTrouble() {
+            if (kodiTold || KodiTitles.problem == null) return;
+            kodiTold = true;
+            if (KodiTitles.matched > 0) return;   // Kodi's closed, but the files are there and shown
+            int found = KodiTitles.strmFound;
+            String text;
+            if (found > 0) {   // there are files, but none came out with a picture
+                text = L10n.t("Kodi: found ") + found + L10n.t(" .strm files, but TMDB knew none of them. Check the TMDB key and the internet (Settings), and the file names.");
+            } else if ("refused".equals(KodiTitles.detail)) {
+                text = L10n.t("Kodi: no .strm files found on this TV, and Kodi is closed (its library is only readable while Kodi is open).");
+            } else {
+                text = L10n.t("Kodi: no .strm files found on this TV, and Kodi's web server gave an error: ") + KodiTitles.detail;
+            }
+            android.widget.Toast.makeText(act, text, android.widget.Toast.LENGTH_LONG).show();
         }
 
         private void ask(Entry e, Shelf s) {

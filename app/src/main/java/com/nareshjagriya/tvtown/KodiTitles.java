@@ -206,7 +206,8 @@ final class KodiTitles {
                         return;
                     } catch (KodiLibrary.Denied denied) {
                         android.util.Log.w("TVTown", "Kodi refused the web server password");
-                        main.post(() -> android.widget.Toast.makeText(app, L10n.t("Kodi refused the web server password. Enter it in Discover, or in My Movies → My films in Kodi → Connection."), android.widget.Toast.LENGTH_LONG).show());
+                        app.getSharedPreferences("kodi", Context.MODE_PRIVATE).edit().putBoolean("need_password", true).apply();
+                        main.post(() -> android.widget.Toast.makeText(app, L10n.t("Kodi refused the web server password. Open Discover: it asks for the password."), android.widget.Toast.LENGTH_LONG).show());
                         return;
                     } catch (Exception notYet) {
                         last = String.valueOf(notYet.getMessage());

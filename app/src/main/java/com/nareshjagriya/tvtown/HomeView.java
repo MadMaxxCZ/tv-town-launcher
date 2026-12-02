@@ -1346,7 +1346,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             }
             for (TvTools.Watching w : next) {   // Netflix, Prime Video… (not YouTube: films and series only)
                 if (w.pkg != null && HomeKeyService.youTube(w.pkg)) continue;
-                if (w.frac >= 0 && MyMovies.nearEnd(w.pos, w.dur)) continue;   // finished but for the credits
+                if (w.frac >= 0 && MyMovies.nearEnd(w.pos, w.dur)) {   // finished but for the credits
+                    android.util.Log.i("TVTown", "Continue: left out (watched to the end): " + w.title + " " + w.pos + "/" + w.dur);
+                    continue;
+                }
                 if (MyMoviesActivity.VLC.equals(w.pkg)) {   // a film from the drive, played in VLC: as My Movies has it
                     MyMovies.Video v = videoTitled(ctx, all, w.title);
                     if (v != null && MyMovies.seen(ctx, v)) continue;   // watched (to the credits)
@@ -1405,6 +1408,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             post(() -> {
                 contLooking = false;
                 conts = withoutHidden(found);
+                android.util.Log.i("TVTown", "Continue: " + found.size() + " found, " + conts.size() + " shown (" + (found.size() - conts.size()) + " removed from the row by you)");
                 appSaved = saved;
                 contSel = Math.min(contSel, Math.max(0, conts.size() - 1));
                 invalidate();
