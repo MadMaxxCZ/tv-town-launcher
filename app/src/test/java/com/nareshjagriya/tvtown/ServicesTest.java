@@ -50,4 +50,14 @@ public class ServicesTest {
         assertSame(null, Services.byPackage("org.xbmc.kodi"));
         assertFalse(Services.matches(Services.KODI, "Netflix"));
     }
+
+    @Test
+    public void continueWatchingIsOnlyNetflixSkyShowtimeAndKodi() {
+        assertTrue(HomeView.continueApp("com.netflix.ninja"));
+        assertTrue(HomeView.continueApp("com.skyshowtime.skyshowtime.google"));
+        assertTrue(HomeView.continueApp("org.xbmc.kodi"));
+        assertFalse(HomeView.continueApp("com.google.android.youtube.tv"));
+        assertFalse(HomeView.continueApp("com.teamsmart.videomanager.tv"));
+        assertFalse(HomeView.continueApp(null));
+    }
 }

@@ -1277,6 +1277,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.intentUri = o.optString("intent").isEmpty() ? null : o.optString("intent");
                 l.add(ct);
             }
+            l.removeIf(ct -> !continueApp(ct));
             conts = withoutHidden(l);
         } catch (org.json.JSONException ignored) {
             // nothing kept
@@ -1408,6 +1409,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.at = w.at;
                 if (!HomeKeyService.youTube(w.pkg)) found.add(ct);   // films and series only: YouTube videos stay out
             }
+            found.removeIf(ct -> !continueApp(ct));   // only Netflix, SkyShowtime and Kodi: YouTube and the rest would flood the row
             found.sort((a, b) -> Long.compare(b.at, a.at));
             while (found.size() > 15) found.remove(found.size() - 1);
             saveConts(ctx, found);
@@ -1424,6 +1426,17 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 }
             });
         }, "continue").start();
+    }
+
+    /** The apps Continue watching is made of: Netflix, SkyShowtime and Kodi (its ".strm" films and series from the drive too). */
+    static boolean continueApp(String pkg) {
+        String p = pkg == null ? "" : pkg.toLowerCase(Locale.ROOT);
+        return p.contains("netflix") || p.contains("skyshowtime") || p.contains("xbmc") || p.contains("kodi");
+    }
+
+    private static boolean continueApp(Cont ct) {
+        if (ct.video != null) return MyMovies.isStrm(ct.video.name);
+        return continueApp(ct.pkg);
     }
 
     private static String appLabel(Context c, String pkg) {
