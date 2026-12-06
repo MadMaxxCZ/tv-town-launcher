@@ -1277,7 +1277,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.intentUri = o.optString("intent").isEmpty() ? null : o.optString("intent");
                 l.add(ct);
             }
-            l.removeIf(ct -> !continueApp(ct));
+            l.removeIf(ct -> !continueOn(ct));
             conts = withoutHidden(l);
         } catch (org.json.JSONException ignored) {
             // nothing kept
@@ -1352,7 +1352,6 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 found.add(ct);
             }
             for (TvTools.Watching w : next) {   // Netflix, Prime Video… (not YouTube: films and series only)
-                if (w.pkg != null && HomeKeyService.youTube(w.pkg)) continue;
                 // What an app itself lists to continue stays, even when it is nearly over (the app's own row has it too);
                 // only a drive film in VLC, which TV Town follows itself, goes once it is watched to the credits.
                 if (MyMoviesActivity.VLC.equals(w.pkg) && w.frac >= 0 && MyMovies.nearEnd(w.pos, w.dur)) continue;
@@ -1407,9 +1406,12 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 ct.meta = w.sub.isEmpty() ? ct.line : w.sub + " \u00B7 " + ct.line;
                 ct.frac = w.dur > 0 && w.pos > 0 ? Math.min(1, w.pos / (float) w.dur) : -1;
                 ct.at = w.at;
-                if (!HomeKeyService.youTube(w.pkg)) found.add(ct);   // films and series only: YouTube videos stay out
+                found.add(ct);
             }
-            found.removeIf(ct -> !continueApp(ct));   // only Netflix, SkyShowtime and Kodi: YouTube and the rest would flood the row
+            java.util.Set<String> seenApps = new java.util.HashSet<>(prefs.getStringSet(PREF_CA_SEEN, java.util.Collections.emptySet()));
+            for (Cont ct : found) if (ct.pkg != null) seenApps.add(ct.pkg);   // the apps Settings → Continue watching can switch
+            prefs.edit().putStringSet(PREF_CA_SEEN, seenApps).apply();
+            found.removeIf(ct -> !continueOn(ct));   // only the apps switched on in Settings (Netflix, SkyShowtime and Kodi to begin with)
             found.sort((a, b) -> Long.compare(b.at, a.at));
             while (found.size() > 15) found.remove(found.size() - 1);
             saveConts(ctx, found);
@@ -1428,15 +1430,57 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }, "continue").start();
     }
 
-    /** The apps Continue watching is made of: Netflix, SkyShowtime and Kodi (its ".strm" films and series from the drive too). */
+    private static final String PREF_CA_ON = "cont_on", PREF_CA_OFF = "cont_off", PREF_CA_SEEN = "cont_seen";
+
+    /** Netflix, SkyShowtime and Kodi: the apps Continue watching starts with, before anything is switched in Settings. */
     static boolean continueApp(String pkg) {
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.ROOT);
         return p.contains("netflix") || p.contains("skyshowtime") || p.contains("xbmc") || p.contains("kodi");
     }
 
-    private static boolean continueApp(Cont ct) {
-        if (ct.video != null) return MyMovies.isStrm(ct.video.name);
-        return continueApp(ct.pkg);
+    /** Whether an app's titles are in Continue watching: what was switched in Settings, else the starting three. */
+    private boolean continueOn(@Nullable String pkg) {
+        if (pkg == null) return false;
+        if (prefs.getStringSet(PREF_CA_ON, java.util.Collections.emptySet()).contains(pkg)) return true;
+        if (prefs.getStringSet(PREF_CA_OFF, java.util.Collections.emptySet()).contains(pkg)) return false;
+        return continueApp(pkg);
+    }
+
+    private boolean continueOn(Cont ct) {
+        if (ct.video != null) return MyMovies.isStrm(ct.video.name) && continueOn(Services.KODI.pkg);   // Kodi's ".strm" files
+        return continueOn(ct.pkg);
+    }
+
+    private void toggleContinueApp(String pkg) {
+        boolean now = !continueOn(pkg);
+        java.util.Set<String> on = new java.util.HashSet<>(prefs.getStringSet(PREF_CA_ON, java.util.Collections.emptySet()));
+        java.util.Set<String> off = new java.util.HashSet<>(prefs.getStringSet(PREF_CA_OFF, java.util.Collections.emptySet()));
+        if (now) {
+            on.add(pkg);
+            off.remove(pkg);
+        } else {
+            off.add(pkg);
+            on.remove(pkg);
+        }
+        prefs.edit().putStringSet(PREF_CA_ON, on).putStringSet(PREF_CA_OFF, off).apply();
+        findContinue();   // the row is made again with the new choice
+    }
+
+    /** The apps Settings lists for Continue watching: the starting three, your other streaming apps, YouTube, then any app seen with titles. */
+    private List<String> continueCandidates() {
+        Context c = getContext();
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        out.add(Services.NETFLIX.pkg);
+        out.add(Services.SKYSHOWTIME.pkg);
+        out.add(Services.KODI.pkg);
+        for (Services.Service sv : Services.STREAMING) out.add(sv.pkg);
+        out.add(Services.YOUTUBE_PKG);
+        List<String> seen = new ArrayList<>(prefs.getStringSet(PREF_CA_SEEN, java.util.Collections.emptySet()));
+        java.util.Collections.sort(seen);
+        out.addAll(seen);
+        List<String> shown = new ArrayList<>();
+        for (String pkg : out) if (Services.installed(c, pkg)) shown.add(pkg);
+        return shown;
     }
 
     private static String appLabel(Context c, String pkg) {
@@ -5409,6 +5453,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Icon pack"), kit.glyph(WheelArt.Glyph.STAR, 38), "iconpack");
         s.add(GlassSheet.ACTION, L10n.t("Apps on Home"), kit.glyph(WheelArt.Glyph.GRID, 38), "apps");
         s.add(GlassSheet.ACTION, c.getString(R.string.weather_row), kit.glyph(WheelArt.Glyph.SUN, 38), "weather");
+        s.addSection(L10n.t("Continue watching"), kit.glyph(WheelArt.Glyph.PLAY, 34));
+        for (String pkg : continueCandidates()) {
+            String label = appLabel(c, pkg);
+            s.add(GlassSheet.VALUE, label.isEmpty() ? pkg : label, kit.glyph(WheelArt.Glyph.PLAY, 38), "ca:" + pkg);
+        }
         s.addSection(L10n.t("Features"), kit.glyph(WheelArt.Glyph.SLIDERS, 34));
         s.add(GlassSheet.VALUE, L10n.t("Surprise Me"), kit.glyph(WheelArt.Glyph.DICE, 38), "f:" + Features.SURPRISE);
         s.add(GlassSheet.VALUE, L10n.t("My Movies"), kit.glyph(WheelArt.Glyph.FILM, 38), "f:" + Features.MOVIES);
@@ -6165,6 +6214,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                         : Style.countryName(Style.country());
             default:
                 if (String.valueOf(r.tag).startsWith("f:")) return c.getString(Features.on(c, String.valueOf(r.tag).substring(2)) ? R.string.on : R.string.off);
+                if (String.valueOf(r.tag).startsWith("ca:")) return c.getString(continueOn(String.valueOf(r.tag).substring(3)) ? R.string.on : R.string.off);
                 if (r.kind == GlassSheet.CHECK && r.checked && String.valueOf(r.tag).startsWith("item:")) {
                     int i = order().indexOf(String.valueOf(r.tag).substring(5));
                     return i >= 0 ? String.valueOf(i + 1) : null;
@@ -6267,6 +6317,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return;
             }
             default:
+                if (tag.startsWith("ca:")) {   // an app's titles in or out of Continue watching
+                    toggleContinueApp(tag.substring(3));
+                    invalidate();
+                    return;
+                }
                 if (tag.startsWith("item:") && r.checked) {   // Left/Right moves a chosen app earlier or later
                     List<String> o = order();
                     String id = tag.substring(5);
