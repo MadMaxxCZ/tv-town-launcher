@@ -602,7 +602,23 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     private List<Tmdb.Title> newThisWeek(List<Services.Service> mine) throws java.io.IOException {
-        return withKodi(newOnApps(mine));
+        return withKodi(topUp(newOnApps(mine), mine));
+    }
+
+    /** Fewer than six left after "Not interested": what is popular on your apps comes after them. */
+    private List<Tmdb.Title> topUp(List<Tmdb.Title> list, List<Services.Service> mine) {
+        java.util.Set<String> no = heroHidden(), have = new java.util.HashSet<>();
+        int visible = 0;
+        for (Tmdb.Title t : list) {
+            have.add(t.key());
+            if (!no.contains(t.key())) visible++;
+        }
+        if (visible >= 6) return list;
+        List<Tmdb.Title> out = new ArrayList<>(list);
+        DiscoverKinds.Kind kd = kindFor(DiscoverKinds.TRENDING);
+        Tmdb.Category cat = kd != null ? DiscoverKinds.category(kd) : null;
+        if (cat != null) for (Tmdb.Title t : fromCategory(mine, cat)) if (!no.contains(t.key()) && have.add(t.key())) out.add(t);
+        return out;
     }
 
     /** A few of Kodi's films and series (the drive's ".strm" files, already matched to TMDB) among the top pictures. */
@@ -1992,8 +2008,30 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private List<Tmdb.Title> feed() {
         List<Tmdb.Title> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();   // each title once
-        for (Tmdb.Title t : fresh) if (out.size() < FEED_MAX && seen.add(t.title)) out.add(t);
+        java.util.Set<String> no = heroHidden();
+        for (Tmdb.Title t : fresh) if (out.size() < FEED_MAX && !no.contains(t.key()) && seen.add(t.title)) out.add(t);
         return out;
+    }
+
+    private static final String PREF_HERO_HIDDEN = "hero_hidden";
+
+    /** Titles you said you don't want to see again on the top picture. */
+    private java.util.Set<String> heroHidden() {
+        return prefs.getStringSet(PREF_HERO_HIDDEN, java.util.Collections.emptySet());
+    }
+
+    /** Not interested: this title never comes back on the top picture, and the next one takes its place. */
+    private void hideHeroTitle(Tmdb.Title t) {
+        java.util.Set<String> no = new java.util.HashSet<>(heroHidden());
+        no.add(t.key());
+        prefs.edit().putStringSet(PREF_HERO_HIDDEN, no).apply();
+        int left = feed().size();
+        posSel = left == 0 ? 0 : Math.min(posSel, left - 1);
+        featSel = posSel;
+        if (left == 0) actSel = 0;
+        heroTurnedAt = SystemClock.uptimeMillis();
+        if (left < 6) refresh(true);   // fewer than six left: look for more
+        invalidate();
     }
 
     private List<MyMusic.Song> listening() {
@@ -2168,7 +2206,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             heroPicture(c, homeArtOld, homeArt, Math.round(255 * fade / (float) fadeMs));
         } else {
             homeArtOld = null;
-            section(c, "art", 0, 0, 1920, 1080, pic, rc -> heroPicture(rc, null, homeArt, 255));
+            if (panOn() && homeArt != null) {   // the picture is drawn afresh as it drifts; only the fades over it are kept
+                drawArt(c, homeArt, 255, panDx());
+                section(c, "artshade", 0, 0, 1920, 1080, pic, this::heroShade);
+            } else section(c, "art", 0, 0, 1920, 1080, pic, rc -> heroPicture(rc, null, homeArt, 255));
         }
         ensureLogo(feat);
         final float reveal = revealNow(now, live);
@@ -2268,7 +2309,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             c.restore();
         }
         removeCallbacks(animTick);
-        if (running && !idlePaused) postDelayed(animTick, 140);
+        if (running && !idlePaused) postDelayed(animTick, live && homeArt != null && panOn() ? 66 : 140);   // the drifting picture: about 15 a second
     }
 
     /** The focused title's artwork over the right of the screen, fading into the wallpaper. */
@@ -2345,13 +2386,48 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             if (art != null) coverImage(c, art, card, 36 * k, alpha, 0.2f);
             return;
         }
+        boolean pan = panOn();
+        if (under != null) drawArt(c, under, 255, pan ? panOldX : 0);
+        if (art != null) drawArt(c, art, alpha, pan ? panDx() : 0);
+        heroShade(c);
+    }
+
+    // The top picture drifts slowly from side to side (Netflix does the same): a little zoomed in, easing across and back.
+    private static final float PAN_ZOOM = 1.1f;
+    private static final long PAN_MS = 26000;   // one way; the picture comes back in as long again
+    private long panStart;
+    private float panOldX;   // where the picture that is dissolving away had got to
+
+    private boolean panOn() {
+        return !Lite.on && !Frost.lighter && Features.on(getContext(), Features.PAN);
+    }
+
+    /** How far the picture is slid now, in pixels: from the left edge of its extra width, to the right, and back. */
+    private float panDx() {
+        float t = (SystemClock.uptimeMillis() - panStart) / (float) PAN_MS;
+        float room = (PAN_ZOOM - 1) * getWidth() / 2 * 0.92f;
+        return (float) (-Math.cos(Math.PI * t) * room);
+    }
+
+    private void drawArt(Canvas c, Bitmap art, int alpha, float dx) {
+        float w = getWidth(), h = w * 9 / 16f;
         screenRect.set(0, 0, w, h);
-        if (under != null) c.drawBitmap(under, null, screenRect, nImg);
-        if (art != null) {
-            nImg.setAlpha(alpha);
+        nImg.setAlpha(alpha);
+        if (dx == 0 && !panOn()) {
             c.drawBitmap(art, null, screenRect, nImg);
-            nImg.setAlpha(255);
+        } else {
+            c.save();
+            c.translate(dx, 0);
+            c.scale(PAN_ZOOM, PAN_ZOOM, w / 2, h / 2);
+            c.drawBitmap(art, null, screenRect, nImg);
+            c.restore();
         }
+        nImg.setAlpha(255);
+    }
+
+    /** The soft dark fades over the picture (see heroPicture): the corner the words sit in, and a band along the top. */
+    private void heroShade(Canvas c) {
+        float w = getWidth(), H = getHeight();
         // Full picture: the whole screen, with only a soft dark fade in the corner the words sit in, so they read
         // on a bright picture too (A Dog's Perfect Christmas, white snow); the rest of the picture is left as it is.
         // How dark it gets follows the picture: a dark one is hardly touched, a pale one gets a deeper corner and a
@@ -2449,9 +2525,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                     homeAccent = accent;
                     Frost.accentNow = accent;
                     if (homeArt != null) {
+                        panOldX = panDx();
                         homeArtOld = homeArt;
                         homeFadeAt = SystemClock.uptimeMillis();
                     }
+                    panStart = SystemClock.uptimeMillis();
                     homeArt = f;
                     homeFrost = b;
                     GlassSheet.frost = b;
@@ -3835,6 +3913,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         RectF w = new RectF(x, 812 * k, x + wW, 884 * k), m = new RectF(w.right + gap, 812 * k, w.right + gap + mW, 884 * k);
         heroButton(c, w, L10n.t("Watch now"), 1, true, on && actSel == 0);
         heroButton(c, m, L10n.t("More info"), 2, false, on && actSel == 1);
+        String no = Frost.lighter ? "" : L10n.t("Not interested");   // beside the small card there is room only for the cross
+        float nW = no.isEmpty() ? 72 * k : hBtn.measureText(no) + 112 * k;
+        heroButton(c, new RectF(m.right + gap, 812 * k, m.right + gap + nW, 884 * k), no, 3, false, on && actSel == 2);
     }
 
     /** Asks once for the title's logo; until it comes (or if it has none) the name is set in type. */
@@ -3891,8 +3972,14 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             gFill.setShader(null);
             gFill.setColor(0xFFF4F4F1);
             c.drawCircle(ix, iy - 7 * k, 1.8f * k, gFill);
+        } else if (mark == 3) {   // a cross: not interested
+            float ix = label.isEmpty() ? r.centerX() : r.left + 50 * k, iy = r.centerY(), a = 9 * k;
+            gLine.setStrokeWidth(2.8f * k);
+            gLine.setColor(0xFFF4F4F1);
+            c.drawLine(ix - a, iy - a, ix + a, iy + a, gLine);
+            c.drawLine(ix - a, iy + a, ix + a, iy - a, gLine);
         }
-        c.drawText(label, tx, r.centerY() + hBtn.getTextSize() * 0.36f, hBtn);
+        if (!label.isEmpty()) c.drawText(label, tx, r.centerY() + hBtn.getTextSize() * 0.36f, hBtn);
         c.restore();
     }
 
@@ -4358,16 +4445,16 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 if (up) setRow(Row.TOP);
                 else if (down) setRow(Row.APPS);
                 else if (left) {
-                    if (actSel == 1) actSel = 0;
+                    if (actSel > 0) actSel--;
                     else heroStep(-1);
-                } else if (actSel == 0) actSel = 1;   // More info works without a TMDB key too (from the other sources)
+                } else if (actSel < (feed().isEmpty() ? 1 : 2)) actSel++;   // More info works without a TMDB key too; Not interested needs a title
                 else heroStep(1);
                 return true;
             case NEW: {
                 int n = feed().size();
                 if (left) {
                     if (posSel == 0) {
-                        actSel = 1;
+                        actSel = feed().isEmpty() ? 1 : 2;
                         setRow(Row.ACTIONS);
                     } else posSel--;
                 } else if (right) {
@@ -4462,7 +4549,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case ACTIONS:
                 if (t != null) {
                     if (actSel == 0) listener.onPlay(t);
-                    else openInfo(t);
+                    else if (actSel == 1) openInfo(t);
+                    else hideHeroTitle(t);
                 } else if (!Tmdb.available()) openKeySetup();
                 return true;
             case NEW:
@@ -5448,6 +5536,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.addSection(L10n.t("Home"), kit.glyph(WheelArt.Glyph.FILM, 34));
         s.add(GlassSheet.VALUE, L10n.t("Top picture"), kit.glyph(WheelArt.Glyph.FILM, 38), "appearance");
         s.add(GlassSheet.VALUE, L10n.t("Top picture shows"), kit.glyph(WheelArt.Glyph.STAR, 38), "topsource");
+        s.add(GlassSheet.VALUE, L10n.t("Top picture drifts"), kit.glyph(WheelArt.Glyph.FILM, 38), "f:" + Features.PAN);
         s.add(GlassSheet.VALUE, L10n.t("Top bar: left button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topleft");
         s.add(GlassSheet.VALUE, L10n.t("Top bar: right button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topright");
         s.add(GlassSheet.VALUE, L10n.t("Icon pack"), kit.glyph(WheelArt.Glyph.STAR, 38), "iconpack");
@@ -6249,6 +6338,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case "f:" + Features.PHONE:
             case "f:" + Features.APPS:
             case "f:" + Features.YT_SAVE:
+            case "f:" + Features.PAN:
             case "f:" + Features.SURPRISE:
             case "f:" + Features.MOVIES:
             case "f:" + Features.MUSIC: {
