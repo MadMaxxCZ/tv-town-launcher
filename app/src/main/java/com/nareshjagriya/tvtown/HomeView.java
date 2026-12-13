@@ -651,7 +651,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     // ---- what the top picture shows (Customize → Home → Top picture shows) ------------------------------------
-    static final String[] TOP_SOURCES = {"new", "popular", "top", "gems", "list", "random", "action", "comedy", "thriller", "romance",
+    static final String[] TOP_SOURCES = {"hot", "new", "popular", "top", "gems", "list", "random", "action", "comedy", "thriller", "romance",
             "sci-fi", "animation", "family", "documentary", "anime", "k-drama"};
 
     private static final java.util.Map<String, String> GENRE_NAMES = new java.util.HashMap<>();
@@ -670,12 +670,13 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     static String topSource(Context c) {
-        String s = c.getSharedPreferences("home", Context.MODE_PRIVATE).getString("top_source", "new");
-        return java.util.Arrays.asList(TOP_SOURCES).contains(s) ? s : "new";
+        String s = c.getSharedPreferences("home", Context.MODE_PRIVATE).getString("top_source", "hot");
+        return java.util.Arrays.asList(TOP_SOURCES).contains(s) ? s : "hot";
     }
 
     static String topSourceName(String s) {
         switch (s) {
+            case "hot": return L10n.t("New and popular");
             case "new": return L10n.t("New this week");
             case "popular": return L10n.t("Popular now");
             case "top": return L10n.t("Top rated");
@@ -698,9 +699,17 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             List<Tmdb.Title> l = fromWatchlist();
             return l.isEmpty() ? null : l;
         }
+        if (src.equals("hot")) {   // really new (out within the last year), and popular: the most popular first
+            List<Tmdb.Title> hot = fromCategory(mine, new Tmdb.Category("Genres", "New and popular").since(365));
+            java.util.Collections.sort(hot, (a, b) -> Double.compare(b.popularity, a.popularity));
+            return hot.isEmpty() ? null : hot;
+        }
         String id = src.equals("popular") ? DiscoverKinds.TRENDING : src.equals("top") ? DiscoverKinds.TOP_RATED
                 : src.equals("gems") ? DiscoverKinds.HIDDEN_GEMS : src;
-        if (src.equals("random")) id = TOP_SOURCES[6 + new java.util.Random().nextInt(TOP_SOURCES.length - 6)];
+        if (src.equals("random")) {
+            int first = java.util.Arrays.asList(TOP_SOURCES).indexOf("action");   // the genres come after the shelves
+            id = TOP_SOURCES[first + new java.util.Random().nextInt(TOP_SOURCES.length - first)];
+        }
         DiscoverKinds.Kind kd = kindFor(id);
         Tmdb.Category cat = kd != null ? DiscoverKinds.category(kd) : null;
         if (cat == null) return null;
