@@ -188,11 +188,12 @@ final class LineIcon {
         return b;
     }
 
-    /** Apps whose white mark is a picture instead of a path: Magenta TV (Telekom's T) and SmartTube. Fitted inside w x h, like the symbols. */
+    /** Apps whose white mark is a picture instead of a path: SkyShowtime, Magenta TV (Telekom's T) and SmartTube. Fitted inside w x h, like the symbols. */
     @Nullable
     private static Bitmap appPicture(String pkg, float w, float h) {
         String p = pkg.toLowerCase(Locale.ROOT);
         int res = p.contains("smarttube") || p.contains("teamsmart") || p.contains("liskovsoft") ? R.drawable.logo_smarttube
+                : p.contains("skyshowtime") ? R.drawable.logo_skyshowtime
                 : p.contains("magenta") || p.contains("tmobile.tvgo") || p.contains("entertaintv") ? R.drawable.logo_magenta : 0;
         if (res == 0) return null;
         String key = "pic:" + res + "@" + Math.round(w) + "x" + Math.round(h);
