@@ -188,21 +188,21 @@ final class LineIcon {
         return b;
     }
 
-    /** Apps shown by their own picture, in colour, instead of a white symbol: Magenta TV (Telekom's T) and SmartTube. */
+    /** Apps whose white mark is a picture instead of a path: Magenta TV (Telekom's T) and SmartTube. Fitted inside w x h, like the symbols. */
     @Nullable
-    private static Bitmap appPicture(String pkg, float size) {
+    private static Bitmap appPicture(String pkg, float w, float h) {
         String p = pkg.toLowerCase(Locale.ROOT);
         int res = p.contains("smarttube") || p.contains("teamsmart") || p.contains("liskovsoft") ? R.drawable.logo_smarttube
                 : p.contains("magenta") || p.contains("tmobile.tvgo") || p.contains("entertaintv") ? R.drawable.logo_magenta : 0;
         if (res == 0) return null;
-        int px = Math.max(8, Math.round(size));
-        String key = "pic:" + res + "@" + px;
+        String key = "pic:" + res + "@" + Math.round(w) + "x" + Math.round(h);
         Bitmap have = cache.get(key);
         if (have != null) return have;
         try {
             Bitmap raw = android.graphics.BitmapFactory.decodeResource(TvTownApp.context().getResources(), res);
             if (raw == null) return null;
-            Bitmap b = Bitmap.createScaledBitmap(raw, px, px, true);
+            float sc = Math.min(w / raw.getWidth(), h / raw.getHeight());
+            Bitmap b = Bitmap.createScaledBitmap(raw, Math.max(1, Math.round(raw.getWidth() * sc)), Math.max(1, Math.round(raw.getHeight() * sc)), true);
             cache.put(key, b);
             return b;
         } catch (RuntimeException | OutOfMemoryError e) {
@@ -215,7 +215,7 @@ final class LineIcon {
      * square. Always a plain white mark inside w x h, so every app looks like part of one family.
      */
     static Bitmap appMark(String pkg, String label, float w, float h, android.graphics.Typeface face) {
-        Bitmap pic = appPicture(pkg, Math.min(w, h * 1.15f));
+        Bitmap pic = appPicture(pkg, w, h);
         if (pic != null) return pic;
         Bitmap logo = appLogo(pkg, w, h);
         if (logo != null) return logo;
