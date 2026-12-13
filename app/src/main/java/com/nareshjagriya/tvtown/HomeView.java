@@ -3980,8 +3980,16 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         c.save();
         if (selected) c.scale(FOCUS_SCALE, FOCUS_SCALE, r.centerX(), r.centerY());
         if (primary) Frost.hero(c, r, rad, selected, k);   // Watch now: the main button's jewel, as everywhere
-        else if (selected) Frost.plate(c, r, rad, k);       // More info: the clear glass of everything selected
-        else Frost.smoked(c, r, rad, k);
+        else if (selected) {   // More info, Not interested: selected, the button turns light with dark marks, so it is seen at once
+            Frost.plate(c, r, rad, k);
+            gFill.setShader(null);
+            gFill.setColor(0xF2F4F4F1);
+            c.drawRoundRect(r, rad, rad, gFill);
+        } else Frost.smoked(c, r, rad, k);
+        final boolean light = selected && !primary;
+        final int ink = light ? 0xFF14141C : 0xFFF4F4F1;
+        final int hc = hBtn.getColor();
+        if (light) hBtn.setColor(ink);
         float tx = r.left + (mark != 0 ? 74 : 36) * k;
         hBtn.setAlpha(255);
         if (mark == 1) {
@@ -3996,20 +4004,21 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         } else if (mark == 2) {
             float ix = r.left + 50 * k, iy = r.centerY();
             gLine.setStrokeWidth(2.4f * k);
-            gLine.setColor(0xFFF4F4F1);
+            gLine.setColor(ink);
             c.drawCircle(ix, iy, 14 * k, gLine);
             c.drawLine(ix, iy - 1 * k, ix, iy + 7 * k, gLine);
             gFill.setShader(null);
-            gFill.setColor(0xFFF4F4F1);
+            gFill.setColor(ink);
             c.drawCircle(ix, iy - 7 * k, 1.8f * k, gFill);
         } else if (mark == 3) {   // a cross: not interested
             float ix = label.isEmpty() ? r.centerX() : r.left + 50 * k, iy = r.centerY(), a = 9 * k;
             gLine.setStrokeWidth(2.8f * k);
-            gLine.setColor(0xFFF4F4F1);
+            gLine.setColor(ink);
             c.drawLine(ix - a, iy - a, ix + a, iy + a, gLine);
             c.drawLine(ix - a, iy + a, ix + a, iy - a, gLine);
         }
         if (!label.isEmpty()) c.drawText(label, tx, r.centerY() + hBtn.getTextSize() * 0.36f, hBtn);
+        hBtn.setColor(hc);
         c.restore();
     }
 
