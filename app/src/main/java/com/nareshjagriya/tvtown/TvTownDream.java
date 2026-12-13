@@ -293,7 +293,7 @@ public class TvTownDream extends DreamService {
         private GlassKit kit;
         private Paint time, date;
         private final RectF panel = new RectF();
-        private final SimpleDateFormat timeFmt = new SimpleDateFormat("h:mm", Locale.getDefault());
+        private final SimpleDateFormat timeFmt = new SimpleDateFormat(Style.timePattern(), Locale.getDefault());
         private SimpleDateFormat dateFmt = new SimpleDateFormat(Lang.datePattern(), Lang.dates());
 
         /** The date format, following the streaming country (it can change in Customize). */

@@ -186,7 +186,7 @@ final class Scores {
         m.live = "in".equals(state);
         m.ended = "post".equals(state);
         m.status = type.optString("detail", type.optString("shortDetail"));
-        m.start = "pre".equals(state) && when != null ? new SimpleDateFormat("h:mm a", Locale.ENGLISH).format(when) : "";
+        m.start = "pre".equals(state) && when != null ? Style.clockTime(when) : "";
         m.rank = m.live ? 10 : m.ended ? 40 : 30;
         if (F1.equals(sport)) m.app = "com.fancode.tv";
         return m;

@@ -289,7 +289,7 @@ final class Cricket {
         boolean dayOf = startsAt != null && day.equals(new SimpleDateFormat(LOCAL_DAY, Locale.US).format(startsAt));
         if (!playingNow && !dayOf) return null;   // a Test that began days ago counts only while it's on
         if (!playingNow && !m.ended && startsAt != null) {
-            m.start = new SimpleDateFormat("h:mm a", Locale.ENGLISH).format(startsAt).toLowerCase(Locale.ROOT);
+            m.start = Style.clockTime(startsAt);
         }
         m.t1 = team1.optString("abbreviation", name1);
         m.t2 = team2.optString("abbreviation", name2);

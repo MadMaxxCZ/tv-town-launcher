@@ -168,4 +168,21 @@ final class Style {
         for (String[] l : Picks.TITLE_LANGUAGES) if (l[1].equals(code)) return l[0];
         return code;
     }
+
+    /** The clock in 24 hours ("20:13"): in Czech, or when the TV is set that way; else "8:13 pm". */
+    static boolean clock24() {
+        android.content.Context c = TvTownApp.context();
+        return "cs".equals(Lang.code()) || c != null && android.text.format.DateFormat.is24HourFormat(c);
+    }
+
+    /** SimpleDateFormat pattern for a clock time. */
+    static String timePattern() {
+        return clock24() ? "HH:mm" : "h:mm";
+    }
+
+    /** A time of day written as the clock is: "20:13", or "8:13 pm". */
+    static String clockTime(java.util.Date d) {
+        if (clock24()) return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(d);
+        return new java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(d).toLowerCase(java.util.Locale.ROOT);
+    }
 }

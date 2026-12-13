@@ -151,7 +151,7 @@ public class MyMusicView extends View implements Choreographer.FrameCallback, Mu
     private Paint title, sub, chip, chipBold, cardMeta, help, big, rowTitle, rowMeta, icon, songTitle, songArtist, lyricNow,
             lyricNear, lyricFar, clockP;
     private Bitmap disc;
-    private final SimpleDateFormat clock = new SimpleDateFormat("h:mm", Locale.getDefault());
+    private final SimpleDateFormat clock = new SimpleDateFormat(Style.timePattern(), Locale.getDefault());
     private int vsyncs;
 
     public MyMusicView(Context context, @Nullable AttributeSet attrs) {
@@ -2919,7 +2919,7 @@ public class MyMusicView extends View implements Choreographer.FrameCallback, Mu
             return;
         }
         int layer = ui < 1 ? c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * ui)) : -1;
-        String clock = new java.text.SimpleDateFormat("h:mm a", Locale.ENGLISH).format(new java.util.Date()).toLowerCase(Locale.ROOT);
+        String clock = Style.clockTime(new java.util.Date());
         if (!moreOpen) c.drawText(clock, 1840 * k - gTime.measureText(clock), 84 * k, gTime);
         int z = player.sleepLeft();
         if (z != 0 && !moreOpen) {

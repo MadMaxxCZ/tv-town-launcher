@@ -337,7 +337,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private boolean driveIn;   // a pen drive is plugged in
     private Bitmap[] tiles = new Bitmap[5];
     private final TextSprite timeText = new TextSprite(), ampmText = new TextSprite(), dateText = new TextSprite();
-    private final SimpleDateFormat timeFmt = new SimpleDateFormat("h:mm", Locale.getDefault());
+    private final SimpleDateFormat timeFmt = new SimpleDateFormat(Style.timePattern(), Locale.getDefault());
     private final SimpleDateFormat ampmFmt = new SimpleDateFormat("a", Locale.ENGLISH);
     private SimpleDateFormat dateFmt = new SimpleDateFormat(Lang.datePattern(), Lang.dates());
 
@@ -3636,7 +3636,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (a.contains("skyshowtime") || a.contains("sky showtime")) return 0xFF7B5CFF;
         if (a.contains("magenta")) return 0xFFE20074;
         if (a.contains("kodi")) return 0xFF17B2E7;
-        if (a.contains("smarttube")) return 0xFFFF4B44;
+        if (a.contains("smarttube")) return 0xFFE52D27;
         return 0xFF9C84FF;
     }
 
@@ -3684,7 +3684,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private static final int[] TOP_NEON = {0xFF8FE6FF, 0xFF8FE6FF, 0xFF8FE6FF, 0xFF8FE6FF};   // one accent: calmer, more premium
     private void homeTop(Canvas c, boolean live) {
         Date d = new Date();
-        String t = timeFmt.format(d) + " " + ampmFmt.format(d).toLowerCase(Locale.ROOT);
+        String t = timeFmt.format(d) + (Style.clock24() ? "" : " " + ampmFmt.format(d).toLowerCase(Locale.ROOT));
         Paint tp = nk.inter(40, 600, 0, Color.WHITE);
         tp.setShadowLayer(4 * k, 0, 1 * k, 0x8C000000);
         c.drawText(t, 80 * k, 90 * k, tp);
@@ -4931,7 +4931,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Date now = new Date();
         float sh = 3 * k;
         timeText.set(timeFmt.format(now), timeP, 0xFFFFFFFF, sh);
-        ampmText.set(ampmFmt.format(now).toLowerCase(Locale.ROOT), ampmP, 0xFFFFFFFF, sh);
+        ampmText.set(Style.clock24() ? "" : ampmFmt.format(now).toLowerCase(Locale.ROOT), ampmP, 0xFFFFFFFF, sh);
         dateText.set(dateFormat().format(now).toUpperCase(Locale.ROOT), dateP, 0xD9FFFFFF, sh);
         float x = Theme.MARGIN * k, top = 56 * k;
         bmp.setAlpha(255);
