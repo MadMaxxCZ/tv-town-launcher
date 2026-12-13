@@ -2039,6 +2039,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         featSel = posSel;
         if (left == 0) actSel = 0;
         heroTurnedAt = SystemClock.uptimeMillis();
+        android.widget.Toast.makeText(getContext(), L10n.t("Hidden. To bring it back: Customize → Hidden top pictures"), android.widget.Toast.LENGTH_LONG).show();
         if (left < 6) refresh(true);   // fewer than six left: look for more
         invalidate();
     }
@@ -2317,6 +2318,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             if (reveal > 0.9f) homeWatchlist(c, watchlist());   // drawn as it is: it starts below the screen, where a cached section is cut off
             c.restore();
         }
+        if (live && reveal == 0 && feed.size() > 1 && !Lite.on && row != Row.NEW && !inShelf() && heroTurnedAt != 0) heroThermometer(c, now);
         removeCallbacks(animTick);
         if (running && !idlePaused) postDelayed(animTick, live && homeArt != null && panOn() ? 33 : 140);   // the drifting picture: about 30 a second
     }
@@ -2489,9 +2491,26 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (heroTurnedAt == 0) heroTurnedAt = now;
         ImageCache.get(feed.get((posSel + 1) % n).backdropLarge(), null, null, 1280);
         ensureLogo(feed.get((posSel + 1) % n));   // the next film's title art, ahead of time
-        if (!live || row == Row.ACTIONS || row == Row.NEW || now - heroTurnedAt < Math.max(HERO_MS, GlassBackdrop.intervalSeconds(prefs) * 1000L)) return;
+        if (!live || row == Row.NEW || now - heroTurnedAt < heroInterval()) return;
         posSel = (posSel + 1) % n;
         heroTurnedAt = now;
+    }
+
+    /** How long a top picture stays: the chosen time, twice as long while you are on its buttons (it moves on even then, but gently). */
+    private long heroInterval() {
+        long base = Math.max(HERO_MS, GlassBackdrop.intervalSeconds(prefs) * 1000L);
+        return row == Row.ACTIONS ? base * 2 : base;
+    }
+
+    /** A small thermometer at the very bottom: how much of the time this top picture stays is gone. */
+    private void heroThermometer(Canvas c, long now) {
+        float frac = Math.max(0, Math.min(1, (now - heroTurnedAt) / (float) heroInterval()));
+        RectF track = gr(880, 1067, 160, 4);
+        gFill.setShader(null);
+        gFill.setColor(0x2EFFFFFF);
+        c.drawRoundRect(track, 2 * k, 2 * k, gFill);
+        gFill.setColor(0xB8FFFFFF);
+        c.drawRoundRect(new RectF(track.left, track.top, track.left + track.width() * frac, track.bottom), 2 * k, 2 * k, gFill);
     }
 
     /** Left and Right at the ends of the hero's buttons: the previous or next title. */
@@ -4453,6 +4472,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 }
                 return true;
             case ACTIONS:
+                heroTurnedAt = SystemClock.uptimeMillis();   // the picture waits its time again after every press
                 if (up) setRow(Row.TOP);
                 else if (down) setRow(Row.APPS);
                 else if (left) {
@@ -5548,6 +5568,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Top picture"), kit.glyph(WheelArt.Glyph.FILM, 38), "appearance");
         s.add(GlassSheet.VALUE, L10n.t("Top picture shows"), kit.glyph(WheelArt.Glyph.STAR, 38), "topsource");
         s.add(GlassSheet.VALUE, L10n.t("Top picture drifts"), kit.glyph(WheelArt.Glyph.FILM, 38), "f:" + Features.PAN);
+        s.add(GlassSheet.VALUE, L10n.t("Hidden top pictures (OK shows them again)"), kit.glyph(WheelArt.Glyph.STAR, 38), "herohidden");
         s.add(GlassSheet.VALUE, L10n.t("Top bar: left button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topleft");
         s.add(GlassSheet.VALUE, L10n.t("Top bar: right button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topright");
         s.add(GlassSheet.VALUE, L10n.t("Icon pack"), kit.glyph(WheelArt.Glyph.STAR, 38), "iconpack");
@@ -6245,6 +6266,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return c.getString(R.string.mb_free, TvTools.freeMemoryMb(c));
             case "tmdbkey":
                 return c.getString(Tmdb.available() ? R.string.key_added : R.string.key_missing);
+            case "herohidden": {
+                int n = heroHidden().size();
+                return n == 0 ? L10n.t("None") : n + L10n.t(" titles");
+            }
             case "weather":
                 return Weather.place(c).isEmpty() ? c.getString(R.string.weather_off) : Weather.place(c);
             case "update": {
@@ -6345,6 +6370,14 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return;
             case "wakehome":
                 HomeKeyService.setWakeHome(c, !HomeKeyService.wakeHome(c));
+                return;
+            case "herohidden":   // every title said "Not interested" to comes back
+                if (!heroHidden().isEmpty()) {
+                    prefs.edit().remove(PREF_HERO_HIDDEN).apply();
+                    s.say(L10n.t("They will show again"));
+                    refresh(true);
+                    invalidate();
+                }
                 return;
             case "f:" + Features.PHONE:
             case "f:" + Features.APPS:
