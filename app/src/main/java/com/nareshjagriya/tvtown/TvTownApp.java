@@ -17,6 +17,7 @@ public class TvTownApp extends Application {
     public void onCreate() {
         super.onCreate();
         app = this;
+        autoRestore();
         // Kodi is handed a ".strm" file by its path (file://): Android would stop that at the door, so the check is off.
         android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
         Style.init(this);
@@ -26,6 +27,22 @@ public class TvTownApp extends Application {
         Lite.init(this);
         ServiceRepair.restore(this);   // the home helper, if a force stop switched it off
         freeOldLookups();
+    }
+
+    /**
+     * A new install (the Welcome screen not done yet): when a backup is on the drive or in Downloads/TV Town, it is read
+     * back before anything else starts, so everything you set up is there from the first screen. A copy that has been set
+     * up is never touched: its settings are newer than any backup.
+     */
+    private void autoRestore() {
+        android.content.SharedPreferences home = getSharedPreferences("home", MODE_PRIVATE);
+        if (home.getBoolean("welcomed", false)) return;
+        int n = Backup.restore(this);
+        if (n > 0) {
+            android.util.Log.i("TVTown", "Restored " + n + " settings from a backup at the first start");
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast
+                    .makeText(this, L10n.t("Settings restored from your backup"), android.widget.Toast.LENGTH_LONG).show());
+        }
     }
 
     /**
