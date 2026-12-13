@@ -63,7 +63,8 @@ final class Tmdb {
     static final class Title {
         final int id;
         final String type;          // "movie" or "tv"
-        final String title, overview, date;
+        final String title, date;
+        volatile String overview;   // the story in the language in use; details() fills a missing one in English
         String language = "";       // original language, ISO 639-1
         final int year;
         final double popularity, rating;
@@ -488,6 +489,17 @@ final class Tmdb {
     static void details(Context ctx, Title t) throws IOException {
         if (t.detailed) return;
         JSONObject o = call(ctx, "/" + t.type + "/" + t.id, q("append_to_response", "videos"), DAY);
+        String story = o.optString("overview", "");
+        if (story.isEmpty() && !Lang.tmdb().startsWith("en")) {   // not translated yet: the English one rather than none
+            try {
+                Map<String, String> en = new HashMap<>();
+                en.put("language", "en-US");
+                story = call(ctx, "/" + t.type + "/" + t.id, en, DAY).optString("overview", "");
+            } catch (IOException ignored) {
+                // none, as before
+            }
+        }
+        if (!story.isEmpty()) t.overview = story;
         int runtime = o.optInt("runtime");
         JSONArray ert = o.optJSONArray("episode_run_time");
         if (runtime <= 0 && ert != null && ert.length() > 0) runtime = ert.optInt(0);

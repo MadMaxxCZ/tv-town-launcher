@@ -2279,7 +2279,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             if (c.isHardwareAccelerated() && android.os.Build.VERSION.SDK_INT >= 29 && nodes.get("hero") != null) nodes.get("hero").setAlpha(1 - reveal);
             if (live && inShelf()) shelfInfo(c, now);
             else if (live && row == Row.NOTHING) { }   // the empty shelf says what goes there: the film above it steps aside
-            else section(c, "hero", 0, 120, 1920, 900, ft + (feat != null ? feat.logoUrl + logoWaiting(feat) : "") + "," + (row == Row.ACTIONS ? actSel : -1) + "," + featSel + "," + feed.size() + homeArtFor + common,
+            else section(c, "hero", 0, 120, 1920, 900, ft + (feat != null ? feat.logoUrl + logoWaiting(feat) + feat.detailed + (feat.overview == null ? 0 : feat.overview.length()) : "") + "," + (row == Row.ACTIONS ? actSel : -1) + "," + featSel + "," + feed.size() + homeArtFor + common,
                     rc -> homeHero(rc, feat, live));
         }
         c.save();
@@ -2309,7 +2309,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             c.restore();
         }
         removeCallbacks(animTick);
-        if (running && !idlePaused) postDelayed(animTick, live && homeArt != null && panOn() ? 66 : 140);   // the drifting picture: about 15 a second
+        if (running && !idlePaused) postDelayed(animTick, live && homeArt != null && panOn() ? 33 : 140);   // the drifting picture: about 30 a second
     }
 
     /** The focused title's artwork over the right of the screen, fading into the wallpaper. */
@@ -2393,8 +2393,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     // The top picture drifts slowly from side to side (Netflix does the same): a little zoomed in, easing across and back.
-    private static final float PAN_ZOOM = 1.1f;
-    private static final long PAN_MS = 26000;   // one way; the picture comes back in as long again
+    private static final float PAN_ZOOM = 1.12f;
+    private static final long PAN_MS = 10000;   // one way; the picture comes back in as long again
     private long panStart;
     private float panOldX;   // where the picture that is dissolving away had got to
 
