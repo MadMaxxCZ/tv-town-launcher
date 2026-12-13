@@ -2393,8 +2393,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     // The top picture drifts slowly from side to side (Netflix does the same): a little zoomed in, easing across and back.
-    private static final float PAN_ZOOM = 1.12f;
-    private static final long PAN_MS = 10000;   // one way; the picture comes back in as long again
+    private static final float PAN_ZOOM = 1.1f;
+    private static final long PAN_MS = 16000;   // one way; the picture comes back in as long again
     private long panStart;
     private float panOldX;   // where the picture that is dissolving away had got to
 
@@ -2692,6 +2692,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (p.contains("skyshowtime")) return 0xFF5B3DF5;
         if (p.contains("magenta") || p.contains("tmobile.tvgo") || p.contains("entertaintv")) return 0xFFE20074;
         if (p.contains("xbmc") || p.contains("kodi")) return 0xFF17B2E7;
+        if (p.contains("smarttube") || p.contains("teamsmart") || p.contains("liskovsoft")) return 0xFFE52D27;
         return homeAccent;
     }
 
@@ -3626,6 +3627,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (a.contains("skyshowtime") || a.contains("sky showtime")) return 0xFF7B5CFF;
         if (a.contains("magenta")) return 0xFFE20074;
         if (a.contains("kodi")) return 0xFF17B2E7;
+        if (a.contains("smarttube")) return 0xFFFF4B44;
         return 0xFF9C84FF;
     }
 

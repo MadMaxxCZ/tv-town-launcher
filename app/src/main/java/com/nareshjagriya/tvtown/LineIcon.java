@@ -188,11 +188,35 @@ final class LineIcon {
         return b;
     }
 
+    /** Apps shown by their own picture, in colour, instead of a white symbol: Magenta TV (Telekom's T) and SmartTube. */
+    @Nullable
+    private static Bitmap appPicture(String pkg, float size) {
+        String p = pkg.toLowerCase(Locale.ROOT);
+        int res = p.contains("smarttube") || p.contains("teamsmart") || p.contains("liskovsoft") ? R.drawable.logo_smarttube
+                : p.contains("magenta") || p.contains("tmobile.tvgo") || p.contains("entertaintv") ? R.drawable.logo_magenta : 0;
+        if (res == 0) return null;
+        int px = Math.max(8, Math.round(size));
+        String key = "pic:" + res + "@" + px;
+        Bitmap have = cache.get(key);
+        if (have != null) return have;
+        try {
+            Bitmap raw = android.graphics.BitmapFactory.decodeResource(TvTownApp.context().getResources(), res);
+            if (raw == null) return null;
+            Bitmap b = Bitmap.createScaledBitmap(raw, px, px, true);
+            cache.put(key, b);
+            return b;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
     /**
      * What stands for an app: its symbol; else a line icon that says what it does; else its first letter in a rounded
      * square. Always a plain white mark inside w x h, so every app looks like part of one family.
      */
     static Bitmap appMark(String pkg, String label, float w, float h, android.graphics.Typeface face) {
+        Bitmap pic = appPicture(pkg, Math.min(w, h * 1.15f));
+        if (pic != null) return pic;
         Bitmap logo = appLogo(pkg, w, h);
         if (logo != null) return logo;
         String l = (label == null ? "" : label).toLowerCase(Locale.ROOT), p = pkg.toLowerCase(Locale.ROOT);
