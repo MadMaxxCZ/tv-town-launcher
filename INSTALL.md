@@ -76,6 +76,44 @@ Android protects these switches for apps installed from a file. Open *Settings �
 **Allow restricted settings** (on some TVs it's under ⋮ or *More*), then go back and switch it on. If your TV has no such
 option, a computer can allow it once: `adb shell appops set com.nareshjagriya.tvtown ACCESS_RESTRICTED_SETTINGS allow`.
 
+### If the home helper keeps switching itself off
+
+Some TVs turn the *TV Town home helper* off again a moment after you switch it on, or after a restart. Without it,
+the Home button goes to the TV's own home, and *Connect my phone* and YouTube downloads can't start. Try these in order:
+
+1. **Allow restricted settings** first, as above, then switch the helper on again.
+2. **Let TV Town run in the background.** Many TVs (Xiaomi, TCL, Hisense, Realme, OnePlus and others) have a memory
+   cleaner, *Autostart* or *Background apps* list that stops apps, and Android then switches the helper off. Find it
+   in *Settings* (often under *Apps*, *Security* or *Memory*) and allow **TV Town**.
+3. **Switch it on from a computer.** This works on any TV and stays on, because it also lets TV Town switch its
+   helper back on by itself if the TV ever turns it off.
+   1. On the TV, turn on developer options: *Settings → Device Preferences → About* (on Google TV: *Settings →
+      System → About*), and press OK on **Build** (or *Android TV OS build*) seven times.
+   2. In **Developer options**, switch on **USB debugging** (some TVs call it *Network debugging* or *ADB debugging*).
+      Note the TV's IP address from *Settings → Network*.
+   3. On a computer, install Android's
+      [platform tools](https://developer.android.com/tools/releases/platform-tools) (they include `adb`), open a
+      terminal there and connect. Put your TV's address in place of `192.168.1.20`. On the TV, tick *Always allow*
+      and choose **Allow**:
+      ```sh
+      adb connect 192.168.1.20:5555
+      ```
+   4. Copy and paste all four lines:
+      ```sh
+      adb shell appops set com.nareshjagriya.tvtown ACCESS_RESTRICTED_SETTINGS allow
+      adb shell pm grant com.nareshjagriya.tvtown android.permission.WRITE_SECURE_SETTINGS
+      adb shell settings put secure enabled_accessibility_services com.nareshjagriya.tvtown/com.nareshjagriya.tvtown.HomeKeyService
+      adb shell settings put secure accessibility_enabled 1
+      ```
+   5. Open TV Town once. The helper is on, and TV Town turns it back on by itself after a restart.
+
+   The second line only lets TV Town switch its own helper on, nothing else. To undo everything, switch the helper off
+   in Accessibility and run `adb shell pm revoke com.nareshjagriya.tvtown android.permission.WRITE_SECURE_SETTINGS`.
+
+Still switching off? [Open an issue](https://github.com/NareshJagriya/tv-town-launcher/issues/new?template=bug.yml) with
+your TV's brand, model and Android version. If you used the computer steps, add the log from straight after it switched
+off: `adb logcat -d > log.txt`, then attach `log.txt`.
+
 ## Your own films and music (optional)
 
 Plug in a pen drive or hard disk (FAT32 or NTFS) with films and songs; My Movies and My Music find them by themselves.

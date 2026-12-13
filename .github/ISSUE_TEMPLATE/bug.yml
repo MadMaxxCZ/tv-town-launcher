@@ -22,6 +22,23 @@ body:
       label: TV Town version
       description: Settings → About
       placeholder: "1.0"
+  - type: dropdown
+    id: helper
+    attributes:
+      label: Is the TV Town home helper on?
+      description: Settings → Accessibility (on Google TV, Settings → System → Accessibility) → TV Town home helper
+      options:
+        - "Yes, and it stays on"
+        - "It switches itself off (see INSTALL.md → If the home helper keeps switching itself off)"
+        - "No"
+        - "Not sure"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (if you can)
+      description: >
+        With a computer and adb connected (INSTALL.md shows how), run `adb logcat -d > log.txt` straight after the
+        problem happens, and drag log.txt here.
   - type: textarea
     id: more
     attributes:

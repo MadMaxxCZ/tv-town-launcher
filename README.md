@@ -59,6 +59,10 @@ No computer or cables needed. **[The full guide is in INSTALL.md](INSTALL.md).**
 4. **Follow the Welcome screen:** pick your content style, country and languages, and switch on the *TV Town home helper* so the Home button brings you here.
 5. **Optional:** plug in a drive with your films and music, and connect your phone from *Settings → Phone and downloads → Connect my phone*. The first time you use the phone's arrow keys, choose **Allow** and tick *Always allow* on the TV.
 
+**Something not working?**
+- [A switch is greyed out](INSTALL.md#if-a-switch-is-greyed-out-android-13-and-later)
+- [The home helper keeps switching itself off](INSTALL.md#if-the-home-helper-keeps-switching-itself-off): this also fixes *Connect my phone* doing nothing, and includes copy-and-paste commands for a computer.
+
 ## How to add the free API keys
 
 It is optional and free, and you type them on your phone by scanning the QR code on the TV. TV Town works without them, using JustWatch for film details.
