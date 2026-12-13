@@ -63,6 +63,11 @@ for %%P in (
 ) do adb -s %TV% shell pm grant %PKG% %%P >nul 2>&1
 adb -s %TV% shell appops set %PKG% ACCESS_RESTRICTED_SETTINGS allow >nul 2>&1
 adb -s %TV% shell appops set %PKG% MANAGE_EXTERNAL_STORAGE allow >nul 2>&1
+rem Switches the home helper (accessibility service) on, so the Home button goes to TV Town; TV Town switches it back on itself
+rem after a restart. Other accessibility services already on (a lock app, say) are kept: the helper is added to the list.
+set SVC=%PKG%/%PKG%.HomeKeyService
+adb -s %TV% shell "cur=$(settings get secure enabled_accessibility_services); case $cur in *HomeKeyService*) ;; null|'') settings put secure enabled_accessibility_services %SVC% ;; *) settings put secure enabled_accessibility_services $cur:%SVC% ;; esac" >nul 2>&1
+adb -s %TV% shell settings put secure accessibility_enabled 1 >nul 2>&1
 rem Lets TV Town see what is playing in other apps (Continue watching) and keeps it the home screen.
 adb -s %TV% shell cmd notification allow_listener %PKG%/%PKG%.MediaWatch >nul 2>&1
 
