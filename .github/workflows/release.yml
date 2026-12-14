@@ -1,5 +1,5 @@
 # Builds the public APK and publishes it as a GitHub Release for a version tag. Run it by hand from the Actions tab
-# (Run workflow, then give the tag, e.g. v1.4). TV Town's Settings → Updates then offers it on the TV.
+# (Run workflow on main, then give the tag, e.g. v1.4: it is made at that commit if it does not exist). TV Town's Settings → Updates then offers it on the TV.
 #
 # Signing: the APK must be signed with the same key as the copy already installed, or Android refuses the update.
 #  - With no secrets (the default here) it is signed with the debug key kept in the repo (app/debug.keystore), the key every
@@ -26,9 +26,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag }}
+      - uses: actions/checkout@v4   # the branch it is run on (main): the tag is made at this commit when it does not exist yet
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -59,4 +57,4 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/tv-town-launcher-*-release.apk)
           cp "$APK" TV-Town.apk
           awk -v v="${TAG#v}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          gh release create "$TAG" TV-Town.apk --title "TV Town $TAG" --notes-file notes.md
+          gh release create "$TAG" TV-Town.apk --target "$GITHUB_SHA" --title "TV Town $TAG" --notes-file notes.md
