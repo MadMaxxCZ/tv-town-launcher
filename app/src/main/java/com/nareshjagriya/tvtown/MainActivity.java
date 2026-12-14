@@ -207,6 +207,7 @@ public class MainActivity extends Activity implements HomeView.Listener {
     @Override
     protected void onStop() {
         super.onStop();
+        Backup.autoSave(this);
         wheel.releaseImages();     // another app is in front: give its memory back
     }
 

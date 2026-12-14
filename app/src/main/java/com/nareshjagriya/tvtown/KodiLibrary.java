@@ -2,6 +2,8 @@ package com.nareshjagriya.tvtown;
 
 import android.util.Base64;
 
+import androidx.annotation.Nullable;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -134,7 +136,108 @@ final class KodiLibrary {
                 .put("properties", new JSONArray().put("season").put("episode").put("playcount"));
         int id = nextEpisode(call(port, user, password, "VideoLibrary.GetEpisodes", params).getJSONObject("result").optJSONArray("episodes"));
         if (id < 0) throw new IOException("no episodes");
-        call(port, user, password, "Player.Open", new JSONObject().put("item", new JSONObject().put("episodeid", id)));
+        playEpisode(port, user, password, id);
+    }
+
+    static void playEpisode(int port, String user, String password, int episodeId) throws Exception {
+        call(port, user, password, "Player.Open",
+                new JSONObject().put("item", new JSONObject().put("episodeid", episodeId)).put("options", new JSONObject().put("resume", true)));
+    }
+
+    /** Something in progress in Kodi, or the next episode of a show being watched. */
+    static final class Progress {
+        String kind = "movie";   // "movie" or "episode"
+        String title = "", show = "";
+        int id, tvshowid, season, episode, year;
+        long resumeMs, totalMs, playedAt;
+        boolean next;
+    }
+
+    /** Kodi writes "2026-12-08 21:05:33" (the TV's own time). */
+    static long playedAt(String s) {
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).parse(s);
+            return d == null ? 0 : d.getTime();
+        } catch (java.text.ParseException e) {
+            return 0;
+        }
+    }
+
+    /** Films ("movies") or episodes ("episodes") out of a library answer. */
+    static List<Progress> parseProgress(JSONArray list, String kind) {
+        List<Progress> out = new ArrayList<>();
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            Progress p = new Progress();
+            p.kind = kind;
+            p.id = o.optInt("movie".equals(kind) ? "movieid" : "episodeid");
+            p.title = o.optString("title", o.optString("label"));
+            p.show = o.optString("showtitle");
+            p.tvshowid = o.optInt("tvshowid");
+            p.season = o.optInt("season");
+            p.episode = o.optInt("episode");
+            p.year = o.optInt("year");
+            JSONObject r = o.optJSONObject("resume");
+            if (r != null) {
+                p.resumeMs = Math.round(r.optDouble("position", 0) * 1000);
+                p.totalMs = Math.round(r.optDouble("total", 0) * 1000);
+            }
+            p.playedAt = playedAt(o.optString("lastplayed"));
+            if (p.id > 0) out.add(p);
+        }
+        return out;
+    }
+
+    /** The first episode that comes after (season, episode) and is not watched: the next one to watch; null when there is none. */
+    @Nullable
+    static Progress nextAfter(List<Progress> unwatched, int season, int episode) {
+        Progress best = null;
+        for (Progress p : unwatched) {
+            if (p.season * 100_000 + p.episode <= season * 100_000 + episode) continue;
+            if (best == null || p.season * 100_000 + p.episode < best.season * 100_000 + best.episode) best = p;
+        }
+        return best;
+    }
+
+    /**
+     * What is in the middle in Kodi's library, latest first: half-watched films, half-watched episodes, and, for the shows
+     * you watched last, the next episode.
+     */
+    static List<Progress> progress(int port, String user, String password) throws Exception {
+        JSONObject inprogress = new JSONObject().put("field", "inprogress").put("operator", "true").put("value", "");
+        JSONObject sort = new JSONObject().put("method", "lastplayed").put("order", "descending");
+        JSONObject limits = new JSONObject().put("start", 0).put("end", 12);
+        List<Progress> out = new ArrayList<>();
+        JSONObject mv = new JSONObject().put("properties", new JSONArray().put("title").put("year").put("resume").put("lastplayed"))
+                .put("filter", inprogress).put("sort", sort).put("limits", limits);
+        out.addAll(parseProgress(call(port, user, password, "VideoLibrary.GetMovies", mv).getJSONObject("result").optJSONArray("movies"), "movie"));
+        JSONArray props = new JSONArray().put("title").put("showtitle").put("season").put("episode").put("tvshowid").put("resume").put("lastplayed");
+        JSONObject ep = new JSONObject().put("properties", props).put("filter", inprogress).put("sort", sort).put("limits", limits);
+        List<Progress> half = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", ep).getJSONObject("result").optJSONArray("episodes"), "episode");
+        out.addAll(half);
+        java.util.Set<Integer> shows = new java.util.HashSet<>();
+        for (Progress p : half) shows.add(p.tvshowid);
+        JSONObject seen = new JSONObject().put("properties", props).put("sort", sort).put("limits", new JSONObject().put("start", 0).put("end", 12))
+                .put("filter", new JSONObject().put("field", "playcount").put("operator", "greaterthan").put("value", "0"));
+        int asked = 0;
+        for (Progress last : parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", seen).getJSONObject("result").optJSONArray("episodes"), "episode")) {
+            if (asked >= 4 || !shows.add(last.tvshowid)) continue;   // the latest episode of each show, a few shows
+            asked++;
+            JSONObject rest = new JSONObject().put("tvshowid", last.tvshowid).put("properties", props)
+                    .put("filter", new JSONObject().put("field", "playcount").put("operator", "is").put("value", "0"))
+                    .put("limits", new JSONObject().put("start", 0).put("end", 60));
+            List<Progress> left = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", rest).getJSONObject("result").optJSONArray("episodes"), "episode");
+            Progress next = nextAfter(left, last.season, last.episode);
+            if (next != null) {
+                next.next = true;
+                next.show = last.show;
+                next.playedAt = last.playedAt;   // sits where you last watched the show
+                out.add(next);
+            }
+        }
+        java.util.Collections.sort(out, (a, b) -> Long.compare(b.playedAt, a.playedAt));
+        return out;
     }
 
     /** How many players Kodi has running (0: nothing is playing). */
@@ -150,7 +253,7 @@ final class KodiLibrary {
 
     static void play(int port, String user, String password, int movieId) throws Exception {
         call(port, user, password, "Player.Open",
-                new JSONObject().put("item", new JSONObject().put("movieid", movieId)));
+                new JSONObject().put("item", new JSONObject().put("movieid", movieId)).put("options", new JSONObject().put("resume", true)));
     }
 
     private static volatile boolean secure;   // Kodi's web server has "Allow SSL" on: https, with its own certificate

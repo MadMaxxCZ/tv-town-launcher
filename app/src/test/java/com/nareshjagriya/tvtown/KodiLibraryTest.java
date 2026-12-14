@@ -45,4 +45,24 @@ public class KodiLibraryTest {
         assertEquals(4, KodiLibrary.nextEpisode(all));
         assertEquals(-1, KodiLibrary.nextEpisode(new org.json.JSONArray()));
     }
+
+    @Test
+    public void readsWhatIsInProgress() throws Exception {
+        java.util.List<KodiLibrary.Progress> got = KodiLibrary.parseProgress(new org.json.JSONArray("[{\"movieid\":7,\"title\":\"Film\",\"year\":2020,"
+                + "\"resume\":{\"position\":600.5,\"total\":6000},\"lastplayed\":\"2026-12-08 21:05:33\"},{\"title\":\"no id\"}]"), "movie");
+        assertEquals(1, got.size());
+        assertEquals(7, got.get(0).id);
+        assertEquals(600_500, got.get(0).resumeMs);
+        assertEquals(6_000_000, got.get(0).totalMs);
+        assertTrue(got.get(0).playedAt > 0);
+    }
+
+    @Test
+    public void picksTheEpisodeAfterTheOneWatched() throws Exception {
+        java.util.List<KodiLibrary.Progress> left = KodiLibrary.parseProgress(new org.json.JSONArray("["
+                + "{\"episodeid\":1,\"season\":1,\"episode\":2},{\"episodeid\":5,\"season\":2,\"episode\":1},{\"episodeid\":3,\"season\":1,\"episode\":4}]"), "episode");
+        assertEquals(3, KodiLibrary.nextAfter(left, 1, 2).id);
+        assertEquals(5, KodiLibrary.nextAfter(left, 1, 4).id);
+        org.junit.Assert.assertNull(KodiLibrary.nextAfter(left, 2, 1));
+    }
 }

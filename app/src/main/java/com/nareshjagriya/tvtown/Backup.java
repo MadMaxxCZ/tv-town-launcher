@@ -175,6 +175,40 @@ final class Backup {
         }
     }
 
+    /**
+     * Backs up again when something has changed (at most every ten minutes), so there is always a recent backup to read
+     * back after a reinstall. Called when TV Town is left; works in the background. The backup it replaces is kept a day
+     * longer as tv-town-backup.prev.json, so a fresh, empty set-up can never wipe out the only good copy.
+     */
+    static void autoSave(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        if (!Features.on(app, Features.AUTOBACKUP)) return;
+        if (!app.getSharedPreferences("home", Context.MODE_PRIVATE).getBoolean("welcomed", false)) return;   // not before it is set up
+        final SharedPreferences state = app.getSharedPreferences("backup_state", Context.MODE_PRIVATE);   // not part of a backup
+        final long now = System.currentTimeMillis();
+        if (now - state.getLong("at", 0) < 10 * 60_000L) return;
+        state.edit().putLong("at", now).apply();
+        new Thread(() -> {
+            try {
+                String sig = String.valueOf(toJson(app).getJSONObject("files").toString().hashCode());
+                if (sig.equals(state.getString("sig", ""))) return;   // nothing changed since the last one
+                File old = find(app);
+                if (old != null) {
+                    File prev = new File(old.getParentFile(), "tv-town-backup.prev.json");
+                    if (!prev.exists() || old.lastModified() - prev.lastModified() > 24 * 3600_000L) {
+                        try (java.io.InputStream in = new FileInputStream(old); FileOutputStream out = new FileOutputStream(prev)) {
+                            byte[] b = new byte[8192];
+                            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+                        }
+                    }
+                }
+                if (save(app) != null) state.edit().putString("sig", sig).apply();
+            } catch (Exception e) {
+                android.util.Log.w("TVTown", "auto backup: " + e);
+            }
+        }, "auto-backup").start();
+    }
+
     /** The newest backup found, or null. */
     @Nullable
     static File find(Context ctx) {

@@ -1437,6 +1437,31 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             for (Cont ct : found) if (ct.pkg != null) seenApps.add(ct.pkg);   // the apps Settings → Continue watching can switch
             prefs.edit().putStringSet(PREF_CA_SEEN, seenApps).apply();
             found.removeIf(ct -> !continueOn(ct));   // only the apps switched on in Settings (Netflix, SkyShowtime and Kodi to begin with)
+            if (KodiTitles.possible(ctx)) {   // what Kodi itself says is half-watched, and the next episode of what you are watching
+                for (KodiLibrary.Progress p : KodiTitles.progress(ctx)) {
+                    String name = "movie".equals(p.kind) ? p.title : p.show;
+                    if (name == null || name.isEmpty()) continue;
+                    boolean have = false;
+                    for (Cont x : found) have |= x.title != null && x.title.equalsIgnoreCase(name);
+                    if (have) continue;
+                    Cont ct = new Cont();
+                    ct.pkg = Services.KODI.pkg;
+                    ct.app = "Kodi";
+                    ct.title = name;
+                    ct.intentUri = "kodi:" + p.kind + ":" + p.id;
+                    MyMovies.Match m = MyMovies.saved(ctx, "kodi:" + ("movie".equals(p.kind) ? "movie" : "tv") + ":" + Songs.squash(name) + ":" + p.year);
+                    ct.image = m != null ? (m.backdrop != null ? m.backdrop : m.poster) : null;
+                    ct.overview = m != null ? m.overview : "";
+                    ct.frac = p.totalMs > 0 && p.resumeMs > 0 ? Math.min(1, p.resumeMs / (float) p.totalMs) : -1;
+                    String place = "movie".equals(p.kind) ? "" : (p.next ? L10n.t("Next: ") : "") + "S" + p.season + " E" + p.episode + "  \u00B7  ";
+                    long left = p.totalMs > 0 && p.resumeMs > 0 ? p.totalMs - p.resumeMs : 0;
+                    String leftText = left > 60_000 ? (left / 3_600_000 > 0 ? left / 3_600_000 + " h " : "") + (left / 60_000) % 60 + L10n.t(" min left") : "";
+                    ct.line = place + "Kodi" + (leftText.isEmpty() ? "" : "  \u00B7  " + leftText);
+                    ct.meta = ct.line;
+                    ct.at = p.playedAt;
+                    found.add(ct);
+                }
+            }
             found.sort((a, b) -> Long.compare(b.at, a.at));
             while (found.size() > 15) found.remove(found.size() - 1);
             saveConts(ctx, found);
@@ -1811,6 +1836,15 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             return;
         }
         Context c = getContext();
+        if (ct.intentUri != null && ct.intentUri.startsWith("kodi:")) {   // one of Kodi's own: Kodi opens, then plays it from where you stopped
+            String[] part = ct.intentUri.split(":");
+            Intent kodi = c.getPackageManager().getLeanbackLaunchIntentForPackage(Services.KODI.pkg);
+            if (kodi != null && part.length == 3 && part[2].matches("\\d+")) {
+                c.startActivity(kodi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                KodiTitles.playWhenReady(c, part[1], Integer.parseInt(part[2]));
+            }
+            return;
+        }
         Intent in = null;
         try {   // the app's own link to that title or episode
             if (ct.intentUri != null) in = Intent.parseUri(ct.intentUri, Intent.URI_INTENT_SCHEME);
@@ -2019,7 +2053,28 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         java.util.Set<String> seen = new java.util.HashSet<>();   // each title once
         java.util.Set<String> no = heroHidden();
         for (Tmdb.Title t : fresh) if (out.size() < FEED_MAX && !no.contains(t.key()) && seen.add(t.title)) out.add(t);
+        if (Library.skipWatched(getContext()) && out.size() > 1) {   // what you have marked watched, or are in the middle of, stays out (when there is something else)
+            java.util.Set<String> done = seenTitles();
+            List<Tmdb.Title> fresher = new ArrayList<>();
+            for (Tmdb.Title t : out) if (!done.contains(Library.keyOf(t)) && !done.contains("t:" + t.title.toLowerCase(Locale.ROOT))) fresher.add(t);
+            if (!fresher.isEmpty()) return fresher;
+        }
         return out;
+    }
+
+    private java.util.Set<String> seenKeys = new java.util.HashSet<>();
+    private long seenAt;
+
+    /** The titles watched or half-watched (Library's keys, and "t:" + lower-case names for Continue), looked up every half minute. */
+    private java.util.Set<String> seenTitles() {
+        long now = SystemClock.uptimeMillis();
+        if (seenAt == 0 || now - seenAt > 30_000) {
+            seenAt = now;
+            java.util.Set<String> s = new java.util.HashSet<>(Library.watched(getContext()));
+            for (Cont ct : conts) if (ct.title != null) s.add("t:" + ct.title.toLowerCase(Locale.ROOT));
+            seenKeys = s;
+        }
+        return seenKeys;
     }
 
     private static final String PREF_HERO_HIDDEN = "hero_hidden";
@@ -5621,6 +5676,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (Updater.available != null) s.dotRow();
         s.add(GlassSheet.ACTION, c.getString(R.string.backup_row), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "backup");
         s.add(GlassSheet.ACTION, c.getString(R.string.restore_row), kit.glyph(WheelArt.Glyph.DOWN, 38), "restore");
+        s.add(GlassSheet.VALUE, L10n.t("Automatic backup"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "f:" + Features.AUTOBACKUP);
         s.add(GlassSheet.ACTION, c.getString(R.string.tmdb_key_row), kit.glyph(WheelArt.Glyph.KEY, 38), "tmdbkey");
         s.addSection(L10n.t(Treat.TITLE), kit.glyph(WheelArt.Glyph.HEART, 34)).pane(new Treat(c));   // its own place, last on the left
         s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey");
@@ -6392,6 +6448,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case "f:" + Features.APPS:
             case "f:" + Features.YT_SAVE:
             case "f:" + Features.PAN:
+            case "f:" + Features.AUTOBACKUP:
+            case "f:" + Features.TRAILER:
             case "f:" + Features.SURPRISE:
             case "f:" + Features.MOVIES:
             case "f:" + Features.MUSIC: {

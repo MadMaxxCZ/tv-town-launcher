@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  */
 final class Updater {
 
-    static final String REPO = "NareshJagriya/tv-town-launcher";
+    static final String REPO = "MadMaxxCZ/tv-town-launcher";   // this copy's own releases (the original's are signed with another key and would not install over it)
     private static final long DAY = 24 * 3600_000L;
 
     /** A newer release: its version, its APK, and what's new. */

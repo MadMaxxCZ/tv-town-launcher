@@ -9,7 +9,7 @@ import android.content.SharedPreferences;
  */
 final class Features {
 
-    static final String PHONE = "phone", APPS = "watchapps", YT_SAVE = "ytsave", PAN = "heropan";
+    static final String PHONE = "phone", APPS = "watchapps", YT_SAVE = "ytsave", PAN = "heropan", AUTOBACKUP = "autobackup", TRAILER = "herotrailer";
     /** Parts of TV Town you can hide: their dock button, search results and remote buttons go. */
     static final String SURPRISE = "surprise", MOVIES = "mymovies", MUSIC = "mymusic";
 
@@ -21,7 +21,7 @@ final class Features {
     }
 
     static boolean on(Context c, String what) {
-        return prefs(c).getBoolean(what, true);
+        return prefs(c).getBoolean(what, !what.equals(TRAILER));   // on, except the trailer behind the top picture (heavy: an extra)
     }
 
     static void set(Context c, String what, boolean on) {

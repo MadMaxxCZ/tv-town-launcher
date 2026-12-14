@@ -228,6 +228,51 @@ final class KodiTitles {
         }, "kodi-link").start();
     }
 
+    /** Kodi's half-watched films, half-watched episodes and next episodes: as Kodi says now, else as last time. Blocking. */
+    static List<KodiLibrary.Progress> progress(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences("kodi", Context.MODE_PRIVATE);
+        KodiLibrary.Conn c = KodiLibrary.conn(ctx);
+        List<KodiLibrary.Progress> out = new ArrayList<>();
+        try {
+            out = KodiLibrary.progress(c.port, c.user, c.password);
+            JSONArray a = new JSONArray();
+            for (KodiLibrary.Progress p : out) {
+                a.put(new JSONObject().put("k", p.kind).put("i", p.id).put("t", p.title).put("s", p.show).put("v", p.tvshowid).put("se", p.season)
+                        .put("e", p.episode).put("y", p.year).put("r", p.resumeMs).put("d", p.totalMs).put("a", p.playedAt).put("n", p.next));
+            }
+            prefs.edit().putString("progress", a.toString()).apply();
+        } catch (Exception notRunning) {
+            out = new ArrayList<>();
+            try {
+                JSONArray a = new JSONArray(prefs.getString("progress", "[]"));
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    KodiLibrary.Progress p = new KodiLibrary.Progress();
+                    p.kind = o.optString("k");
+                    p.id = o.optInt("i");
+                    p.title = o.optString("t");
+                    p.show = o.optString("s");
+                    p.tvshowid = o.optInt("v");
+                    p.season = o.optInt("se");
+                    p.episode = o.optInt("e");
+                    p.year = o.optInt("y");
+                    p.resumeMs = o.optLong("r");
+                    p.totalMs = o.optLong("d");
+                    p.playedAt = o.optLong("a");
+                    p.next = o.optBoolean("n");
+                    out.add(p);
+                }
+            } catch (Exception ignored) {
+                // none kept
+            }
+        }
+        // the year of a show is its own, not its episode's: from the library list kept
+        java.util.Map<Integer, Integer> years = new java.util.HashMap<>();
+        for (Entry e : library(ctx)) if ("tv".equals(e.type)) years.put(e.id, e.year);
+        for (KodiLibrary.Progress p : out) if ("episode".equals(p.kind) && years.containsKey(p.tvshowid)) p.year = years.get(p.tvshowid);
+        return out;
+    }
+
     /** Plays a library entry in Kodi over its JSON-RPC, trying for a while: Kodi may still be starting. */
     static void playWhenReady(Context ctx, String type, int id) {
         final Context app = ctx.getApplicationContext();
@@ -235,7 +280,8 @@ final class KodiTitles {
             KodiLibrary.Conn c = KodiLibrary.conn(app);
             for (int i = 0; i < 12; i++) {
                 try {
-                    if ("tv".equals(type)) KodiLibrary.playShow(c.port, c.user, c.password, id);
+                    if ("episode".equals(type)) KodiLibrary.playEpisode(c.port, c.user, c.password, id);
+                    else if ("tv".equals(type)) KodiLibrary.playShow(c.port, c.user, c.password, id);
                     else KodiLibrary.play(c.port, c.user, c.password, id);
                     return;
                 } catch (KodiLibrary.Denied denied) {
