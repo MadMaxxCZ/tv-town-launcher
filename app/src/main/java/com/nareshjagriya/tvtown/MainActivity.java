@@ -91,6 +91,7 @@ public class MainActivity extends Activity implements HomeView.Listener {
         handler.postDelayed(() -> MyMusic.warmUp(this), 20_000);
         density = getResources().getDisplayMetrics().density;
         wheel = findViewById(R.id.home);
+        wheel.setTrailerView(findViewById(R.id.trailer));
         wheel.setListener(this);
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         if (cm != null) cm.registerDefaultNetworkCallback(networkCallback);

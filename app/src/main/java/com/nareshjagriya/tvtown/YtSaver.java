@@ -135,6 +135,22 @@ final class YtSaver {
         return ServiceList.YouTube;
     }
 
+    /**
+     * A web address for a YouTube video as one file with picture and sound (mp4, up to 720p, the biggest there is): what a
+     * MediaPlayer can play straight. Blocking; throws when YouTube gives none.
+     */
+    static String progressiveUrl(String videoId) throws Exception {
+        StreamInfo i = StreamInfo.getInfo(yt(), "https://www.youtube.com/watch?v=" + videoId);
+        VideoStream best = null;
+        for (VideoStream s : i.getVideoStreams()) {   // the ones with sound too, not video-only
+            if (s.isVideoOnly() || !s.isUrl() || s.getFormat() == null || !"mp4".equals(s.getFormat().getSuffix())) continue;
+            if (s.getHeight() > 720) continue;
+            if (best == null || s.getHeight() > best.getHeight()) best = s;
+        }
+        if (best == null) throw new IOException("no mp4 with sound");
+        return best.getContent();
+    }
+
     /** A pasted link: a video or a playlist. done runs on the main thread, with null when it can't be read. */
     static void read(String link, Consumer<Found> done) {
         background(() -> {

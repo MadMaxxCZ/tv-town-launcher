@@ -392,6 +392,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     void setRunning(boolean run) {
         running = run;
+        if (!run) trailerStop();
         if (run) {
             lastInput = SystemClock.uptimeMillis();
             idlePaused = false;
@@ -2255,7 +2256,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             String shelfPic = shelfPicture();
             if (shelfPic != null) homeBackdropKey(shelfPic);
         } else homeBackdropKey(feat == null ? null : feat.backdropLarge());
-        c.drawColor(Frost.base());
+        if (!trailerLive) c.drawColor(Frost.base());   // with a trailer playing, Home leaves the picture's place clear
         MusicPlayer mp = MusicPlayer.get(getContext());
         MyMusic.Song cur = mp.current();
         String common = "|" + live + "," + imgEpoch + "," + getWidth() + Frost.lighter + Lite.on + "," + packGen;
@@ -2271,8 +2272,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             heroPicture(c, homeArtOld, homeArt, Math.round(255 * fade / (float) fadeMs));
         } else {
             homeArtOld = null;
-            if (panOn() && homeArt != null) {   // the picture is drawn afresh as it drifts; only the fades over it are kept
-                drawArt(c, homeArt, 255, panDx());
+            final int artA = artAlpha(now);
+            if ((panOn() || artA != 255) && homeArt != null) {   // the picture is drawn afresh as it drifts or steps aside; only the fades over it are kept
+                if (artA > 0) drawArt(c, homeArt, artA, panOn() ? panDx() : 0);
                 section(c, "artshade", 0, 0, 1920, 1080, pic, this::heroShade);
             } else section(c, "art", 0, 0, 1920, 1080, pic, rc -> heroPicture(rc, null, homeArt, 255));
         }
@@ -2322,6 +2324,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             // Continue watching and My Watchlist sit straight on the sharp picture, nothing over it (cinema mode)
         }
         heroTurn(now, live, feed);
+        trailerTick(now, live, feat);
         if (live && warmedFor != conts) {   // the first Continue titles' clean pictures, found before Down is pressed
             warmedFor = conts;
             for (int i = 0; i < Math.min(3, conts.size()); i++) if (conts.get(i).video == null && conts.get(i).title != null) artByName(conts.get(i).title);
@@ -2551,8 +2554,70 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         heroTurnedAt = now;
     }
 
+    // ---- a silent trailer behind the top picture (Customize → Home → Trailer behind the top picture; off to begin with) ----
+    private Trailer trailer;
+    private String trailerKey;                 // the YouTube id being played (or being fetched)
+    private boolean trailerLive;               // its first picture is on screen: Home's own picture steps aside
+    private long trailerLiveAt, trailerOffAt;
+    private final java.util.Set<String> trailerFailed = new java.util.HashSet<>(), detailsAsked = new java.util.HashSet<>();
+    private static final long TRAILER_MAX_MS = 45_000;
+
+    void setTrailerView(android.view.TextureView v) {
+        trailer = new Trailer(getContext(), v);
+    }
+
+    private void trailerStop() {
+        if (trailer == null) return;
+        trailer.stop();
+        if (trailerLive) trailerOffAt = SystemClock.uptimeMillis();
+        trailerLive = false;
+        trailerKey = null;
+    }
+
+    /** Home's own picture over the trailer: gone as the trailer shows, back as it ends. */
+    private int artAlpha(long now) {
+        if (trailerLive) return Math.round(255 * Math.max(0f, 1 - (now - trailerLiveAt) / 900f));
+        if (trailerOffAt != 0 && now - trailerOffAt < 500) return Math.round(255 * (now - trailerOffAt) / 500f);
+        return 255;
+    }
+
+    /** Starts the trailer of the title in front once it has stayed a few seconds; stops it when anything else is in the way. */
+    private void trailerTick(long now, boolean live, @Nullable Tmdb.Title feat) {
+        if (trailer == null) return;
+        boolean want = live && feat != null && Features.on(getContext(), Features.TRAILER) && !Lite.on && !Frost.lighter
+                && (row == Row.ACTIONS || row == Row.TOP || row == Row.APPS) && noOverlay() && !inShelf();
+        if (!want) {
+            if (trailerKey != null) trailerStop();
+            return;
+        }
+        if (feat.trailer == null) {
+            if (!feat.detailed && detailsAsked.add(feat.key())) ensureDetails(feat);   // the trailer's id comes with the details
+            if (trailerKey != null) trailerStop();
+            return;
+        }
+        String k = feat.trailer;
+        if (k.equals(trailerKey)) return;
+        if (trailerKey != null) trailerStop();
+        if (trailerFailed.contains(k) || now - heroTurnedAt < 4000 || !Net.online(getContext())) return;
+        trailerKey = k;
+        trailer.play(k, () -> {
+            trailerLive = true;
+            trailerLiveAt = SystemClock.uptimeMillis();
+            heroTurnedAt = trailerLiveAt;   // the thermometer counts the trailer's time
+            invalidate();
+        }, () -> {   // over, or it would not play: on to the next title (an unplayable one is not tried again)
+            if (!trailerLive) trailerFailed.add(k);
+            trailerStop();
+            int n = feed().size();
+            if (n > 1) posSel = (posSel + 1) % n;
+            heroTurnedAt = SystemClock.uptimeMillis();
+            invalidate();
+        });
+    }
+
     /** How long a top picture stays: the chosen time, twice as long while you are on its buttons (it moves on even then, but gently). */
     private long heroInterval() {
+        if (trailerLive) return TRAILER_MAX_MS;   // a trailer plays to its end, or this long
         long base = Math.max(HERO_MS, GlassBackdrop.intervalSeconds(prefs) * 1000L);
         return row == Row.ACTIONS ? base * 2 : base;
     }
@@ -5632,6 +5697,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Top picture"), kit.glyph(WheelArt.Glyph.FILM, 38), "appearance");
         s.add(GlassSheet.VALUE, L10n.t("Top picture shows"), kit.glyph(WheelArt.Glyph.STAR, 38), "topsource");
         s.add(GlassSheet.VALUE, L10n.t("Top picture drifts"), kit.glyph(WheelArt.Glyph.FILM, 38), "f:" + Features.PAN);
+        if (!Lite.on) s.add(GlassSheet.VALUE, L10n.t("Trailer behind the top picture (experimental)"), kit.glyph(WheelArt.Glyph.PLAY, 38), "f:" + Features.TRAILER);
         s.add(GlassSheet.VALUE, L10n.t("Hidden top pictures (OK shows them again)"), kit.glyph(WheelArt.Glyph.STAR, 38), "herohidden");
         s.add(GlassSheet.VALUE, L10n.t("Top bar: left button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topleft");
         s.add(GlassSheet.VALUE, L10n.t("Top bar: right button"), kit.glyph(WheelArt.Glyph.GRID, 38), "topright");

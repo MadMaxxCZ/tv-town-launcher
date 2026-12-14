@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home is a single drawn view. -->
-<com.nareshjagriya.tvtown.HomeView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/home"
+<!-- Home is a single drawn view; behind it, the silent trailer (a TextureView that stays clear until a trailer plays). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent" />
+    android:layout_height="match_parent">
+
+    <TextureView
+        android:id="@+id/trailer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0" />
+
+    <com.nareshjagriya.tvtown.HomeView
+        android:id="@+id/home"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>
