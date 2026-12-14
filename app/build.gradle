@@ -16,6 +16,9 @@ def localProps = new Properties()
 // A public build (./gradlew assembleRelease -Ppublic, for GitHub Releases) carries no keys and no account: each
 // person adds their own free keys on the TV (Settings, typed on a phone). A personal build carries yours.
 def publicBuild = project.hasProperty('public')
+// -PsignWithDebug signs the release with the debug key kept in the repo (app/debug.keystore): the same one every Build run uses,
+// so a release installs over a TV Town from the Actions builds and the other way round. It protects nothing: for your own TV.
+def signWithDebug = project.hasProperty('signWithDebug')
 def key = { String name -> publicBuild ? '' : (localProps.getProperty(name) ?: '').trim().replaceAll(/[^A-Za-z0-9._\-]/, '') }
 
 android {
@@ -26,8 +29,8 @@ android {
         applicationId 'com.nareshjagriya.tvtown'
         minSdk 28
         targetSdk 34
-        versionCode 10
-        versionName '1.3'
+        versionCode 11
+        versionName '1.4'
         buildConfigField 'String', 'TMDB_API_KEY', "\"${key('tmdb.apiKey')}\""
     }
 
@@ -59,7 +62,7 @@ android {
             shrinkResources true
             debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig keyFile.exists() ? signingConfigs.release : null
+            signingConfig signWithDebug ? signingConfigs.debug : keyFile.exists() ? signingConfigs.release : null
         }
     }
 

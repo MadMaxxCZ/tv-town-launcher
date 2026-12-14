@@ -1,10 +1,14 @@
 # Builds the public APK and publishes it as a GitHub Release for a version tag. Run it by hand from the Actions tab
-# (Run workflow, then give the tag, e.g. v1.3). TV Town's Settings → Updates then offers it on every TV.
+# (Run workflow, then give the tag, e.g. v1.4). TV Town's Settings → Updates then offers it on the TV.
 #
-# The APK must be signed with the same key as the copies already installed, or Android refuses the update. Add the
-# key once, in the repository's Settings → Secrets and variables → Actions:
-#   TVTOWN_KEYSTORE_BASE64   base64 of the .jks file in ~/.tvtown   (on a Mac: base64 -i ~/.tvtown/<name>.jks | pbcopy)
-#   TVTOWN_KEYSTORE_PROPERTIES   the text of ~/.tvtown/keystore.properties
+# Signing: the APK must be signed with the same key as the copy already installed, or Android refuses the update.
+#  - With no secrets (the default here) it is signed with the debug key kept in the repo (app/debug.keystore), the key every
+#    Build run uses too: nothing to set up, and releases and Actions builds install over each other. That key is public, so
+#    it proves nothing to anyone else: fine for your own TV.
+#  - For a key of your own, add it once in the repository's Settings → Secrets and variables → Actions:
+#      TVTOWN_KEYSTORE_BASE64       base64 of the .jks file
+#      TVTOWN_KEYSTORE_PROPERTIES   the text of keystore.properties (storeFile, storePassword, keyAlias, keyPassword)
+#    The release is then signed with it (a TV with a copy signed the other way must uninstall that first).
 # The build is public (-Ppublic): no TMDB or OpenSubtitles key or account goes into it.
 name: Release
 
@@ -30,17 +34,23 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Signing key
+        id: key
         env:
           KEYSTORE: ${{ secrets.TVTOWN_KEYSTORE_BASE64 }}
           PROPS: ${{ secrets.TVTOWN_KEYSTORE_PROPERTIES }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PROPS" ]; then echo "Add the signing key secrets first (see the top of this file)"; exit 1; fi
-          mkdir -p ~/.tvtown
-          echo "$PROPS" > ~/.tvtown/keystore.properties
-          FILE=$(grep '^storeFile' ~/.tvtown/keystore.properties | cut -d= -f2- | tr -d '[:space:]')
-          echo "$KEYSTORE" | base64 -d > ~/.tvtown/"${FILE:-tvtown-release.jks}"
+          if [ -z "$KEYSTORE" ] || [ -z "$PROPS" ]; then
+            echo "No signing secrets: signing with the debug key kept in the repo"
+            echo "flags=-PsignWithDebug" >> "$GITHUB_OUTPUT"
+          else
+            mkdir -p ~/.tvtown
+            echo "$PROPS" > ~/.tvtown/keystore.properties
+            FILE=$(grep '^storeFile' ~/.tvtown/keystore.properties | cut -d= -f2- | tr -d '[:space:]')
+            echo "$KEYSTORE" | base64 -d > ~/.tvtown/"${FILE:-tvtown-release.jks}"
+            echo "flags=" >> "$GITHUB_OUTPUT"
+          fi
       - name: Test and build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -Ppublic
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -Ppublic ${{ steps.key.outputs.flags }}
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

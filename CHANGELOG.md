@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4 (14 December 2026)
+
+### What's new
+
+- **Czech:** the whole app in Czech, including titles, genres and stories from TMDB; the clock in 24 hours.
+- **More apps:** SkyShowtime and Magenta TV join Netflix, with their own marks and colours; Kodi and SmartTube too.
+- **Kodi:** its films and series in Discover and on Home, started straight in Kodi; its half-watched films and next episodes in Continue watching. Kodi's `.strm` files and add-on links are no longer left out.
+- **Top picture:** New and popular is the default; a Not interested button (and Customize → Hidden top pictures to bring them back); it skips what you have seen and loads more when few are left; it keeps turning on its buttons, with a small thermometer at the bottom; and it drifts gently from side to side.
+- **Continue watching:** choose which apps it shows (Customize → Continue watching); Netflix, SkyShowtime and Kodi to begin with.
+- **Backup:** now also keeps the on/off switches, your Extras topics, the Kodi password and more; it is made automatically when something changes, and read back automatically on a new install.
+- **Trailer behind the top picture:** an experimental, silent trailer (off to begin with; Customize → Home).
+- **Updates** now come from this copy's own releases.
+
 ## 1.3 (13 November 2026)
 
 ### What's new
