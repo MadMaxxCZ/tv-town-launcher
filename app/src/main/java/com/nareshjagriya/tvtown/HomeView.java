@@ -609,16 +609,17 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     /** Fewer than six left after "Not interested": what is popular on your apps comes after them. */
     private List<Tmdb.Title> topUp(List<Tmdb.Title> list, List<Services.Service> mine) {
         java.util.Set<String> no = heroHidden(), have = new java.util.HashSet<>();
+        java.util.Set<String> done = Features.on(getContext(), Features.HERO_SKIP) ? seenTitles() : java.util.Collections.emptySet();
         int visible = 0;
         for (Tmdb.Title t : list) {
             have.add(t.key());
-            if (!no.contains(t.key())) visible++;
+            if (!no.contains(t.key()) && !isSeen(t, done)) visible++;
         }
         if (visible >= 6) return list;
         List<Tmdb.Title> out = new ArrayList<>(list);
         DiscoverKinds.Kind kd = kindFor(DiscoverKinds.TRENDING);
         Tmdb.Category cat = kd != null ? DiscoverKinds.category(kd) : null;
-        if (cat != null) for (Tmdb.Title t : fromCategory(mine, cat)) if (!no.contains(t.key()) && have.add(t.key())) out.add(t);
+        if (cat != null) for (Tmdb.Title t : fromCategory(mine, cat)) if (!no.contains(t.key()) && !isSeen(t, done) && have.add(t.key())) out.add(t);
         return out;
     }
 
@@ -2050,29 +2051,37 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     /** New this week on your apps: a short list, so it loads quickly. */
     private List<Tmdb.Title> feed() {
-        List<Tmdb.Title> out = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();   // each title once
+        List<Tmdb.Title> out = new ArrayList<>(), all = new ArrayList<>();
+        java.util.Set<String> once = new java.util.HashSet<>();   // each title once
         java.util.Set<String> no = heroHidden();
-        for (Tmdb.Title t : fresh) if (out.size() < FEED_MAX && !no.contains(t.key()) && seen.add(t.title)) out.add(t);
-        if (Library.skipWatched(getContext()) && out.size() > 1) {   // what you have marked watched, or are in the middle of, stays out (when there is something else)
-            java.util.Set<String> done = seenTitles();
-            List<Tmdb.Title> fresher = new ArrayList<>();
-            for (Tmdb.Title t : out) if (!done.contains(Library.keyOf(t)) && !done.contains("t:" + t.title.toLowerCase(Locale.ROOT))) fresher.add(t);
-            if (!fresher.isEmpty()) return fresher;
+        boolean skip = Features.on(getContext(), Features.HERO_SKIP);   // leave out what you have watched or are in the middle of
+        java.util.Set<String> done = skip ? seenTitles() : java.util.Collections.emptySet();
+        for (Tmdb.Title t : fresh) {
+            if (out.size() >= FEED_MAX || no.contains(t.key()) || !once.add(t.title)) continue;
+            all.add(t);
+            if (!isSeen(t, done)) out.add(t);
         }
-        return out;
+        feedShort = skip && out.size() < 6;   // heroTurn asks for more titles then
+        return out.isEmpty() ? all : out;   // nothing but seen ones: they, rather than an empty picture
+    }
+
+    private volatile boolean feedShort;
+    private long topUpAt;
+
+    private static boolean isSeen(Tmdb.Title t, java.util.Set<String> done) {
+        return done.contains(Library.keyOf(t)) || done.contains("t:" + t.title.toLowerCase(Locale.ROOT));
     }
 
     private java.util.Set<String> seenKeys = new java.util.HashSet<>();
     private long seenAt;
 
     /** The titles watched or half-watched (Library's keys, and "t:" + lower-case names for Continue), looked up every half minute. */
-    private java.util.Set<String> seenTitles() {
+    private synchronized java.util.Set<String> seenTitles() {
         long now = SystemClock.uptimeMillis();
         if (seenAt == 0 || now - seenAt > 30_000) {
             seenAt = now;
             java.util.Set<String> s = new java.util.HashSet<>(Library.watched(getContext()));
-            for (Cont ct : conts) if (ct.title != null) s.add("t:" + ct.title.toLowerCase(Locale.ROOT));
+            for (Cont ct : new ArrayList<>(conts)) if (ct.title != null) s.add("t:" + ct.title.toLowerCase(Locale.ROOT));
             seenKeys = s;
         }
         return seenKeys;
@@ -2544,6 +2553,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     /** The top picture moves on by itself, unless you are on its buttons; the next one is fetched ahead of time. */
     private void heroTurn(long now, boolean live, List<Tmdb.Title> feed) {
+        if (feedShort && live && !freshLoading && now - topUpAt > 10 * 60_000L) {   // fewer than six left once the seen ones are out: more are loaded
+            topUpAt = now;
+            refresh(true);
+        }
         int n = feed.size();
         if (n < 2 || Lite.on) return;   // Lite: the picture changes only when you move to another
         if (heroTurnedAt == 0) heroTurnedAt = now;
@@ -5696,6 +5709,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.addSection(L10n.t("Home"), kit.glyph(WheelArt.Glyph.FILM, 34));
         s.add(GlassSheet.VALUE, L10n.t("Top picture"), kit.glyph(WheelArt.Glyph.FILM, 38), "appearance");
         s.add(GlassSheet.VALUE, L10n.t("Top picture shows"), kit.glyph(WheelArt.Glyph.STAR, 38), "topsource");
+        s.add(GlassSheet.VALUE, L10n.t("Top picture skips what I have seen"), kit.glyph(WheelArt.Glyph.EYE, 38), "f:" + Features.HERO_SKIP);
         s.add(GlassSheet.VALUE, L10n.t("Top picture drifts"), kit.glyph(WheelArt.Glyph.FILM, 38), "f:" + Features.PAN);
         if (!Lite.on) s.add(GlassSheet.VALUE, L10n.t("Trailer behind the top picture (experimental)"), kit.glyph(WheelArt.Glyph.PLAY, 38), "f:" + Features.TRAILER);
         s.add(GlassSheet.VALUE, L10n.t("Hidden top pictures (OK shows them again)"), kit.glyph(WheelArt.Glyph.STAR, 38), "herohidden");
@@ -6514,6 +6528,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case "f:" + Features.APPS:
             case "f:" + Features.YT_SAVE:
             case "f:" + Features.PAN:
+            case "f:" + Features.HERO_SKIP:
             case "f:" + Features.AUTOBACKUP:
             case "f:" + Features.TRAILER:
             case "f:" + Features.SURPRISE:
