@@ -32,6 +32,8 @@ jobs:
           cache: gradle
       - name: Test and build
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug -Ppublic
+      - name: Release build check (signed with the debug key, as the Release workflow does without secrets)
+        run: ./gradlew --no-daemon assembleRelease -Ppublic -PsignWithDebug
       - uses: actions/upload-artifact@v4
         with:
           name: TV-Town-debug
