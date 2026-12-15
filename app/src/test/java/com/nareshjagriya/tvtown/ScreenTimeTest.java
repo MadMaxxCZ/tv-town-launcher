@@ -705,4 +705,129 @@ public class ScreenTimeTest {
         assertFalse(fresh.getBoolean("enabled"));
         assertFalse(fresh.has("codeHash"));
     }
+
+    // ---- history -------------------------------------------------------------------------------------------------
+
+    private static ScreenTime.State day(String date, long tvMs, Object... apps) {
+        ScreenTime.State s = new ScreenTime.State();
+        s.day = date;
+        s.today.put(ScreenTime.TV, tvMs);
+        for (int i = 0; i < apps.length; i += 2) s.today.put((String) apps[i], (Long) apps[i + 1]);
+        return s;
+    }
+
+    private static final long H = 3_600_000L, MIN = 60_000L;
+
+    @Test
+    public void rolloverArchivesTheFinishedDay() {
+        ScreenTime.State s = day("2026-12-14", 2 * H, YT, H, ST, 30 * MIN);
+        ScreenTime.rollDay(s, "2026-12-15");
+        assertEquals("2026-12-15", s.day);
+        assertTrue(s.today.isEmpty());
+        assertEquals(2 * H, (long) s.history.get("2026-12-14").get(ScreenTime.TV));
+        assertEquals(H, (long) s.history.get("2026-12-14").get(YT));
+        // the same day again changes nothing
+        ScreenTime.rollDay(s, "2026-12-15");
+        assertEquals(1, s.history.size());
+    }
+
+    @Test
+    public void skippedDaysAreMissingNotInvented() {
+        ScreenTime.State s = day("2026-12-10", H);
+        ScreenTime.rollDay(s, "2026-12-14");   // the TV was off for three days
+        java.util.List<ScreenTime.DayUsage> u = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 14), 7);
+        assertEquals(7, u.size());
+        assertEquals(java.time.LocalDate.of(2026, 12, 14), u.get(0).date);
+        assertEquals(0, u.get(0).tvMs);
+        for (int i = 1; i <= 3; i++) assertEquals(0, u.get(i).tvMs);   // 13, 12, 11
+        assertEquals(H, u.get(4).tvMs);   // the 10th
+        assertEquals(0, u.get(5).tvMs);
+    }
+
+    @Test
+    public void emptyDaysAreNotArchived() {
+        ScreenTime.State s = day("2026-12-10", 0);
+        ScreenTime.rollDay(s, "2026-12-11");
+        assertTrue(s.history.isEmpty());
+        s = new ScreenTime.State();   // first ever tick: no day yet
+        ScreenTime.rollDay(s, "2026-12-11");
+        assertTrue(s.history.isEmpty());
+    }
+
+    @Test
+    public void historyKeepsTwoWeeksAndTopTenApps() {
+        ScreenTime.State s = new ScreenTime.State();
+        for (int d = 1; d <= 20; d++) {
+            ScreenTime.rollDay(s, String.format("2026-11-%02d", d));
+            s.today.put(ScreenTime.TV, H);
+            for (int a = 0; a < 12; a++) s.today.put("app" + a, (a + 1) * 2 * MIN);   // app11 the most
+            s.today.put("tiny", 30_000L);   // under a minute: not worth keeping
+        }
+        ScreenTime.rollDay(s, "2026-12-01");
+        assertEquals(ScreenTime.HISTORY_DAYS, s.history.size());
+        assertFalse(s.history.containsKey("2026-11-06"));
+        assertTrue(s.history.containsKey("2026-11-07"));
+        java.util.Map<String, Long> one = s.history.get("2026-11-20");
+        assertEquals(1 + ScreenTime.HISTORY_APPS, one.size());
+        assertTrue(one.containsKey("app11"));
+        assertFalse(one.containsKey("app0"));
+        assertFalse(one.containsKey("tiny"));
+    }
+
+    @Test
+    public void clockGoingBackDoesNotCorruptTheHistory() {
+        ScreenTime.State s = day("2026-12-14", H);
+        ScreenTime.rollDay(s, "2026-12-15");
+        s.today.put(ScreenTime.TV, 3 * H);
+        ScreenTime.rollDay(s, "2026-12-13");   // back two days: the 15th is not finished and is not archived
+        assertFalse(s.history.containsKey("2026-12-15"));
+        assertEquals(1, s.history.size());
+        assertEquals("2026-12-13", s.day);
+        s.today.put(ScreenTime.TV, 10 * MIN);
+        ScreenTime.rollDay(s, "2026-12-14");   // and forward again: the 14th carries on from what it had
+        assertEquals(H, (long) s.today.get(ScreenTime.TV));
+        assertEquals(10 * MIN, (long) s.history.get("2026-12-13").get(ScreenTime.TV));
+        ScreenTime.rollDay(s, "2026-12-15");
+        assertEquals(H, (long) s.history.get("2026-12-14").get(ScreenTime.TV));
+    }
+
+    @Test
+    public void usageDaysIncludesLiveTodayAndSortsApps() {
+        ScreenTime.State s = day("2026-12-14", 90 * MIN, YT, 20 * MIN, ST, 50 * MIN);
+        java.util.List<ScreenTime.DayUsage> u = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 14), 3);
+        assertEquals(3, u.size());
+        assertEquals(90 * MIN, u.get(0).tvMs);
+        assertEquals(Arrays.asList(ST, YT), new java.util.ArrayList<>(u.get(0).apps.keySet()));
+        // the stored day is yesterday and no tick has rolled it yet: it still shows as yesterday, today is empty
+        u = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 15), 2);
+        assertEquals(0, u.get(0).tvMs);
+        assertEquals(90 * MIN, u.get(1).tvMs);
+        assertEquals(14, ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 14), 99).size());
+    }
+
+    @Test
+    public void tickRollsTheDayIntoHistoryAndItSurvivesJson() {
+        ScreenTime.Rules r = rules();
+        ScreenTime.State s = new ScreenTime.State();
+        ScreenTime.Now d1 = new ScreenTime.Now(LocalDateTime.of(2026, 12, 14, 23, 59), 10_000_000L, 1_800_000_000_000L);
+        ScreenTime.tick(r, s, TV_ONLY, d1);
+        ScreenTime.tick(r, s, TV_ONLY, new ScreenTime.Now(d1.local.plusSeconds(30), d1.elapsedMs + 30_000L, d1.wallMs + 30_000L));
+        ScreenTime.Now d2 = new ScreenTime.Now(d1.local.plusMinutes(2), d1.elapsedMs + 120_000L, d1.wallMs + 120_000L);
+        ScreenTime.tick(r, s, TV_ONLY, d2);
+        assertEquals(30_000L, (long) s.history.get("2026-12-14").get(ScreenTime.TV));
+        ScreenTime.State back = ScreenTime.stateFrom(ScreenTime.toJson(s).toString());
+        assertEquals(s.history, back.history);
+        assertEquals("2026-12-15", back.day);
+    }
+
+    @Test
+    public void overLimitNeedsALimit() {
+        ScreenTime.Rules r = rules();
+        ScreenTime.DayUsage d = new ScreenTime.DayUsage(java.time.LocalDate.of(2026, 12, 14), 2 * H, Collections.<String, Long>emptyMap());
+        assertFalse(ScreenTime.overLimit(r, d));
+        r.tvDailyMin = 120;
+        assertTrue(ScreenTime.overLimit(r, d));
+        r.tvDailyMin = 121;
+        assertFalse(ScreenTime.overLimit(r, d));
+    }
 }
