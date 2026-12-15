@@ -13,6 +13,14 @@ Stav: **návrh**, nic z toho zatím není v kódu. Inspirace: screenusage.app.
    zmáčknuta, jen stejné tečky. Po kódu volba: **15 / 30 / 60 / 120 minut / vlastní počet minut**.
 5. **Přestávky** – pro celou TV nebo pro aplikaci: např. každých 55 minut 5 minut pauza. Během pauzy se video
    zastaví a ukáže se odpočet.
+6. **Denní limit** – např. max 2 h denně pro celou TV nebo pro aplikaci (počítá se i ve volném okně).
+7. **Žádost na telefon rodiče** – dítě na zámku vybere „Požádat o 30 minut“, rodiči přijde notifikace
+   s tlačítky *Povolit 15 / 30 / 60* a *Zamítnout*. Bez instalace aplikací mimo Google Play (viz bod 6a).
+8. **Nastavení z telefonu** – skrytá rodičovská stránka, chráněná kódem (viz bod 6b).
+
+Rozhodnuto: **jeden společný kód**, žádné profily. Při zámku celé TV **TV Town zůstává použitelné**
+(procházení, přehledy), ale nic se z něj nepustí: spuštění aplikace, přehrávání z disku, My Music,
+trailery a videa z Useful Extras ukážou zámek.
 
 ## 2. Na čem to postavíme (co už TV Town má)
 
@@ -47,7 +55,9 @@ tv: {
   windows: [ {days: 0b0011111, from: 420, to: 540}, … ]   // minuty od půlnoci; to < from = přes půlnoc
   whenNoWindows: "free" | "locked"                         // prázdný rozvrh = volno, nebo vše na kód
   break: {everyMin: 55, lengthMin: 5} | null
+  dailyMin: 120 | null                                     // denní limit
 }
+parentPhone: { server: "https://ntfy.sh", askTopic: "<náhodných 24 znaků>", replyTopic: "<jiných 24>" } | null
 apps: {
   "com.teamsmart.videomanager.tv": { mode: "code" },            // vždy na kód
   "com.google.android.youtube.tv": { mode: "schedule", windows: [...], break: {...} },
@@ -62,6 +72,8 @@ Běhový stav (soubor `screentime_state`, **ne** v záloze):
 ```
 grant: {scope: "tv" | pkg, untilWall, untilElapsed}   // odemčeno na X minut
 usage: {tv: {usedMs, lastTick}, pkg: {...}}            // nepřetržité používání pro přestávky
+today: {date, tvMs, pkg: ms}                            // denní limit a přehled „Dnes“
+pending: {nonce, minutes, scope, askedAt}               // čekající žádost na telefon
 breakUntil: {scope → elapsed}
 fails, coolDownUntil                                    // špatné pokusy
 ```
@@ -82,6 +94,11 @@ Pořadí:
 4. Režim aplikace: `code` → `NEED_CODE(app)`; `free` → `ALLOW`; `schedule` → podle jejích oken.
 5. `inherit` → podle oken celé TV; mimo okno `NEED_CODE(tv)`.
 6. Čas přestávky: když `usedMs ≥ everyMin` → začne `BREAK`.
+7. Denní limit vyčerpaný → `NEED_CODE(scope)` (i ve volném okně; grant ho přebije).
+
+Zámek celé TV a TV Town samo: `HomeView` a ostatní aktivity se před spuštěním čehokoli (aplikace z doku,
+Resume, přehrávač My Movies, My Music, trailer, YouTube z Useful Extras) zeptají `ScreenTime.mayPlay(...)`.
+Když ne, ukážou stejný zámek (tady jako normální view v TV Town, ne overlay).
 
 Počítání pro přestávky:
 - TV: čas se zapnutou obrazovkou (`ACTION_SCREEN_ON/OFF`, `PowerManager.isInteractive`).
@@ -154,6 +171,64 @@ Celá sekce je za kódem (po prvním nastavení).
 Přidat `Features.SCREEN_TIME` do `Features`, aby to šlo vypnout jako ostatní části, které běží na pozadí.
 Vypnutí ale také vyžaduje kód.
 
+## 6a. Žádost o minuty na telefon rodiče
+
+Problém: služební telefon, žádná aplikace mimo Google Play, a TV doma není vidět z internetu.
+Řešení: **ntfy** (ntfy.sh), jednoduchá otevřená služba na push notifikace přes HTTP.
+
+- Aplikace **ntfy** je přímo **na Google Play** (autor Philipp Heckel). Kdyby na služebním telefonu nešla
+  ani ta, funguje **webová verze ntfy.sh/app v Chrome** s notifikacemi prohlížeče (nic se neinstaluje).
+  Jestli webové notifikace ukazují i tlačítka akcí, je potřeba ověřit; v nejhorším případě odkaz
+  v notifikaci otevře malou stránku s tlačítky.
+- Nepotřebujeme vlastní server: TV i telefon se jen připojují ven na ntfy.sh. Nastavení umožní i vlastní
+  ntfy server.
+- Alternativa: **Telegram bot** (Telegram je na Google Play, tlačítka v chatu fungují spolehlivě). Nastavení je
+  ale složitější: bota je potřeba založit přes BotFather a vložit token. Proto až jako druhá možnost.
+
+Průběh:
+
+1. Rodič v *Čas u TV → Telefon rodiče* (za kódem) zapne funkci. TV vylosuje dvě tajná témata:
+   `askTopic` (TV → telefon) a `replyTopic` (telefon → TV). Ukáže QR kód s odkazem
+   `https://ntfy.sh/<askTopic>`. Rodič ho naskenuje a v ntfy se k tématu přihlásí. Tlačítko
+   „Poslat zkušební notifikaci“.
+2. Dítě na zámku zvolí **„Požádat rodiče“** → vybere 15 / 30 / 60 / 120 min.
+3. TV pošle `POST https://ntfy.sh/<askTopic>` s textem „TV: žádost o 30 min (SmartTube)“ a s akcemi
+   (hlavička `Actions`, ntfy umí max 3 tlačítka):
+   `http, Povolit 30 min, https://ntfy.sh/<replyTopic>, body=ok:<nonce>:30` ·
+   `http, Jen 15 min, …, body=ok:<nonce>:15` · `http, Zamítnout, …, body=no:<nonce>`
+4. TV mezitím poslouchá `GET https://ntfy.sh/<replyTopic>/json` (stream, jen dokud žádost čeká, max
+   15 min). Na zámku je vidět „Čekám na rodiče… 2:31“.
+5. Přijde `ok:<nonce>:30` → grant na 30 min → zámek zmizí. `no` → „Rodič nepovolil“. Vypršení → „Bez odpovědi“.
+   Každá žádost má nový náhodný `nonce` a platí jen jednou, takže staré tlačítko z historie notifikací nic
+   neudělá.
+6. Proti spamu: další žádost nejdřív za 5 minut, nejvýš 6 žádostí denně.
+
+Bezpečnost a soukromí:
+- Témata jsou dlouhá náhodná jména a znají je jen TV a telefon rodiče. Kdo je nezná, nemůže nic
+  poslat ani číst. Kdo zná `replyTopic`, mohl by poslat „ok“ jen k právě čekající žádosti (nonce),
+  proto to nevadí. Pro jistotu jde nastavit i přístupový token ntfy (rezervovaná témata / vlastní server).
+- V textu notifikace není jméno ani adresa, jen „TV“, minuty a název aplikace (veřejný ntfy.sh zprávy na
+  chvíli ukládá).
+- Témata nejsou v záloze (`Backup`). V nastavení jde „Vygenerovat nová“, kdyby je někdo viděl.
+
+Nový soubor `ParentPhone.java`: `pair()`, `ask(minutes, scope, callback)`, `cancel()`, poslouchání přes
+stávající `Net`.
+
+## 6b. Nastavení z telefonu (aby na to nepřišly děti)
+
+Telefonní ovladač už běží jako web server na TV (`PhoneRemote`, adresa s tajným klíčem, viz
+`docs/HOME-ASSISTANT.md`), jenže ten mají i děti. Proto:
+
+- Na stránce ovladače nebude žádné viditelné tlačítko. Rodičovská stránka je na **samostatné adrese**
+  `…/<klíč>/p`, kterou TV ukáže jako QR jen v *Čas u TV → Nastavit z telefonu* (za kódem). Rodič si ji uloží
+  do záložek nebo na plochu telefonu.
+- I tak se stránka otevře až po zadání kódu: šipky na telefonu, stejný kód jako na TV. Kontroluje ho TV
+  (hash), platí stejný limit špatných pokusů a zámek po chybách je společný s TV.
+- Po přihlášení dostane telefon krátkodobý token (30 min v paměti TV). Stránka umí: okna celé TV, režimy
+  aplikací, přestávky, denní limit, rychlé „Odemknout na X min“ / „Zamknout teď“ a přehled Dnes.
+- Funguje jen na domácí Wi-Fi (stejně jako ovladač). Mimo domov slouží ntfy z bodu 6a.
+- Ovladač při zámku zablokuje spouštění aplikací přes `/open` a `/find` (stejná kontrola `ScreenTime`).
+
 ## 7. Jak by to děti mohly obejít (a co s tím)
 
 | Cesta | Ochrana |
@@ -182,24 +257,31 @@ aplikaci úplně zamknout, ale pro běžné obcházení to stačí.
 5. Zamčené nastavení TV, kontrola běhu helperu.
 6. Texty přes `L10n.t` + české a španělské překlady v `assets/lang`.
 
-**Fáze 2 – přestávky a vlastní rozvrhy aplikací**
-7. Počítání používání, přestávky pro TV a aplikace, odpočet, varování předem.
-8. Režim *Vlastní rozvrh* a *Vždy volná* pro aplikace.
-9. Kontrola v `PhoneRemote`, zálohy (`Backup.FILES` bez kódu).
+7. Zámek uvnitř TV Town při zámku celé TV (`ScreenTime.mayPlay` před každým spuštěním).
+
+**Fáze 2 – přestávky, limity, telefon**
+8. Počítání používání, přestávky pro TV a aplikace, odpočet, varování předem.
+9. Denní limit.
+10. Režim *Vlastní rozvrh* a *Vždy volná* pro aplikace.
+11. **Žádost na telefon přes ntfy** (`ParentPhone`, párování QR, tlačítka v notifikaci).
+12. Kontrola v `PhoneRemote`, zálohy (`Backup.FILES` bez kódu a témat).
 
 **Fáze 3 – navíc**
-10. Přehled „Dnes“ / týden.
-11. Odemknutí z telefonu rodiče (jen s kódem), případně device admin proti odinstalaci.
-12. `FEATURES.md`, `CHANGELOG.md`, snímky obrazovky.
+13. Skrytá rodičovská stránka v telefonu (`…/p`).
+14. Přehled „Dnes“ / týden.
+15. Případně device admin proti odinstalaci, Telegram jako druhá cesta pro žádosti.
+16. `FEATURES.md`, `CHANGELOG.md`, snímky obrazovky.
 
 Testování na TV: SmartTube zamčený, YouTube v okně, posun okna přes konec během přehrávání,
 přestávka uprostřed videa, restart TV, Home/Back na zámku, držená hlasitost mimo zámek.
 
-## 9. Otevřené otázky
+## 9. Rozhodnuto
 
-1. Jeden společný kód stačí, nebo chceš víc profilů (každé dítě jiné limity)? Plán počítá s jedním.
-2. Má zámek celé TV pustit TV Town samotné (procházení, Sport, hudba z disku), nebo zamknout úplně všechno?
-   Navrhuji pustit TV Town a zamknout aplikace, které spouští.
-3. Denní limit („max 2 h denně“) navíc k oknům? Snadno přidáme ve fázi 2, data už budou.
-4. Nastavovat i z telefonu (stránka telefonního ovladače)? Pohodlnější než šipkami, ale je to další vstup
-   do nastavení, který se musí zabezpečit.
+1. Jeden společný kód.
+2. Při zámku celé TV je TV Town vidět a dá se procházet, ale nic se z něj nepustí.
+3. Denní limit ano (fáze 2).
+4. Nastavení z telefonu ano, na skryté adrese a za kódem (bod 6b).
+5. Žádost o minuty na telefon přes ntfy (bod 6a).
+
+Zbývá ověřit: jestli na služebním telefonu jde aplikace ntfy z Google Play, nebo aspoň notifikace z
+ntfy.sh v Chrome.
