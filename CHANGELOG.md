@@ -4,7 +4,7 @@
 
 ### What's new
 
-- **Screen time, a clearer lock screen:** three plain steps. First choose for how long (15 min, 30 min, 1 h, 2 h, your own, or the rest of the day, and for one app or the whole TV). Then choose how to unlock: **Enter the code** or **Ask a parent**, shown as two big buttons. Then do it. Back always goes one step back, and the parent's phone is still there while the code is waiting.
+- **Screen time, a clearer lock screen:** three plain steps. First choose for how long (15 min, 30 min, 1 h, 2 h, your own, or the rest of the day, and for one app or the whole TV). Then choose how to unlock: **Enter the code** or **Ask a parent**, shown as two big buttons. Then do it. Back always goes one step back, and the parent's phone is still there while the code is waiting. The code row is always eight dots long, and pressing OK fills the rest in before it is checked, so a short code can't be told from a long one. Asking a parent for the rest of the day is asked as that.
 
 ## 1.5.2 (15 December 2026)
 

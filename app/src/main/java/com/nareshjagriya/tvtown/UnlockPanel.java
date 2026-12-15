@@ -78,6 +78,10 @@ final class UnlockPanel extends View {
     @Nullable
     private String askScope, askLabel;
     private int askToken;
+    // OK on a code: the dots fill up to the full row before it is checked, so a short code can't be told from a long one.
+    @Nullable
+    private String submitting;
+    private int paddedDots;
     private String notice = "";   // how the last request ended, shown on the HOW step until a key is pressed
 
     UnlockPanel(Context c, Host host) {
@@ -169,6 +173,7 @@ final class UnlockPanel extends View {
 
     /** Back to an empty code. Call whenever it is shown again. */
     void reset() {
+        stopPadding();
         stopAsking();
         notice = "";
         code.setLength(0);
@@ -183,6 +188,29 @@ final class UnlockPanel extends View {
         invalidate();
     }
 
+    private final Runnable padStep = new Runnable() {
+        @Override
+        public void run() {
+            if (submitting == null) return;
+            if (paddedDots < MAX_CODE) {
+                paddedDots++;
+                invalidate();
+                postDelayed(this, 90);
+            } else {
+                String typed = submitting;
+                submitting = null;
+                code.setLength(0);
+                checkCode(typed);
+                invalidate();
+            }
+        }
+    };
+
+    private void stopPadding() {
+        removeCallbacks(padStep);
+        submitting = null;
+    }
+
     private void stopAsking() {
         askToken++;   // an answer still on its way is ignored
         if (step == WAIT) ParentPhone.cancel();
@@ -191,6 +219,7 @@ final class UnlockPanel extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        stopPadding();
         if (step == WAIT) {   // the lock went away: stop polling
             askToken++;
             ParentPhone.cancel();
@@ -238,6 +267,7 @@ final class UnlockPanel extends View {
     }
 
     private void codeKey(int kc, boolean arrow, boolean ok, boolean back) {
+        if (submitting != null) return;   // the dots are filling up
         boolean waiting = ScreenTime.coolDownLeftMs(getContext()) > 0;
         if (back) {
             if (code.length() > 0) code.setLength(0);
@@ -251,16 +281,24 @@ final class UnlockPanel extends View {
             if (code.length() < MAX_CODE) code.append(kc == KeyEvent.KEYCODE_DPAD_UP ? 'U' : kc == KeyEvent.KEYCODE_DPAD_DOWN ? 'D' : kc == KeyEvent.KEYCODE_DPAD_LEFT ? 'L' : 'R');
         } else if (ok) {
             String typed = code.toString();
-            code.setLength(0);
             if (!ScreenTime.validCode(typed)) {   // too short: not a try, nothing counted
+                code.setLength(0);
                 shakeAt = SystemClock.uptimeMillis();
-            } else if (!ScreenTime.verify(getContext(), typed)) {
-                shakeAt = SystemClock.uptimeMillis();
-            } else if (codeOnly) {
-                host.onCodeOk();
             } else {
-                host.onUnlocked(chosen, wholeTv);
+                submitting = typed;
+                paddedDots = typed.length();
+                postDelayed(padStep, 90);
             }
+        }
+    }
+
+    private void checkCode(String typed) {
+        if (!ScreenTime.verify(getContext(), typed)) {
+            shakeAt = SystemClock.uptimeMillis();
+        } else if (codeOnly) {
+            host.onCodeOk();
+        } else {
+            host.onUnlocked(chosen, wholeTv);
         }
     }
 
@@ -433,7 +471,7 @@ final class UnlockPanel extends View {
             dx = (float) (Math.sin(since / 35.0) * 22 * k * (1 - since / (double) SHAKE_MS));
             postInvalidateOnAnimation();
         }
-        int slots = Math.max(6, code.length()), filled = code.length();
+        int slots = MAX_CODE, filled = submitting != null ? paddedDots : code.length();   // always the long row: the length is no one's business
         float gap = 64 * k, r = 15 * k, x0 = cx + dx - (slots - 1) * gap / 2f, y = card.top + 320 * k;
         for (int i = 0; i < slots; i++) {
             if (i < filled) {

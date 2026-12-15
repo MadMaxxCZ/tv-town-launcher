@@ -124,7 +124,7 @@ final class ScreenLockCard extends View {
     /** Empty rings for the free places, white dots for the arrows so far: the same for every arrow. */
     private void drawDots(Canvas c, float cx, float y) {
         float dx = shakeX();
-        int slots = Math.max(6, typed.length()), filled = typed.length();
+        int slots = MAX_CODE, filled = typed.length();
         float gap = 64 * k, r = 15 * k, x0 = cx + dx - (slots - 1) * gap / 2f;
         for (int i = 0; i < slots; i++) {
             if (i < filled) {
