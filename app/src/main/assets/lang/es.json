@@ -944,5 +944,13 @@
 "Week: TV %1$s, %2$s a day": "Semana: TV %1$s, %2$s al día",
 "Daily limit: %s": "Límite diario: %s",
 "Apps this week": "Apps esta semana",
-"over the limit": "sobre el límite"
+"over the limit": "sobre el límite",
+"Set up from phone": "Configurar desde el teléfono",
+"Free times, breaks and limits from the parent's phone.": "Horarios libres, descansos y límites desde el teléfono de los padres.",
+"2. Save the page to the phone's home screen.": "2. Guarda la página en la pantalla de inicio del teléfono.",
+"3. Children can't see it. The code protects it.": "3. Los niños no la ven. La protege el código.",
+"Same Wi-Fi as the TV.": "La misma Wi-Fi que la TV.",
+"The phone remote is switched off, so this page won't work.": "El mando del teléfono está apagado, así que la página no funcionará.",
+"Switch it on in Phone remote.": "Actívalo en Mando del teléfono.",
+"No network": "Sin red"
 }

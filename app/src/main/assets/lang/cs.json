@@ -984,5 +984,13 @@
 "Week: TV %1$s, %2$s a day": "Týden: TV %1$s, %2$s denně",
 "Daily limit: %s": "Denní limit: %s",
 "Apps this week": "Aplikace tento týden",
-"over the limit": "nad limit"
+"over the limit": "nad limit",
+"Set up from phone": "Nastavit z telefonu",
+"Free times, breaks and limits from the parent's phone.": "Volné časy, přestávky a limity z telefonu rodiče.",
+"2. Save the page to the phone's home screen.": "2. Ulož si stránku na plochu telefonu.",
+"3. Children can't see it. The code protects it.": "3. Děti ji neuvidí, chrání ji kód.",
+"Same Wi-Fi as the TV.": "Stejná Wi-Fi jako TV.",
+"The phone remote is switched off, so this page won't work.": "Telefonní ovladač je vypnutý, takže stránka nepůjde.",
+"Switch it on in Phone remote.": "Zapni ho v Telefonním ovladači.",
+"No network": "Bez sítě"
 }

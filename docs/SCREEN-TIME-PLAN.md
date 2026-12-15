@@ -1,6 +1,6 @@
 # Plán: Čas u TV (rodičovský zámek, rozvrh, přestávky)
 
-Stav: **návrh**, nic z toho zatím není v kódu. Inspirace: screenusage.app.
+Stav: **fáze 1–3 jsou v kódu** (prosinec 2026); zatím nevyzkoušeno na TV ani s ntfy. Inspirace: screenusage.app.
 
 ## 1. Co má funkce umět
 

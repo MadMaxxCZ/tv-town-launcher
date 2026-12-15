@@ -30,7 +30,7 @@ import java.util.concurrent.Semaphore;
  */
 final class PhoneLink {
 
-    private static final int PORT = 8642, MAX_BODY = 2000;
+    private static final int PORT = 8642, MAX_BODY = 2000, MAX_PARENT_BODY = 24_000;
     private static final Semaphore busy = new Semaphore(4), files = new Semaphore(1);
     private static volatile ServerSocket server;
     private static volatile boolean running;
@@ -130,7 +130,8 @@ final class PhoneLink {
         }
         OutputStream out = s.getOutputStream();
         boolean upload = parts.length >= 2 && parts[1].contains("/upload?");
-        if (parts.length < 2 || length < 0 || (!upload && length > MAX_BODY)) {
+        boolean parent = parts.length >= 2 && parts[1].matches("/[^/?]*/p(/[^?]*)?(\\?.*)?");   // the hidden parent page and its calls
+        if (parts.length < 2 || length < 0 || (!upload && length > (parent ? MAX_PARENT_BODY : MAX_BODY))) {
             reply(out, "400 Bad Request", "text/plain", "");
             return;
         }
@@ -146,6 +147,10 @@ final class PhoneLink {
             return;
         }
         String action = path.length > 2 ? path[2] : "";
+        if (action.equals("p")) {
+            parentPage(c, key, method, path.length > 3 ? path[3] : "", in, (int) length, out);
+            return;
+        }
         if (method.equals("GET") && action.isEmpty() || method.equals("POST")) HomeKeyService.phoneConnected();
         if (method.equals("POST") && action.equals("upload")) {
             if (!files.tryAcquire()) {
@@ -220,6 +225,30 @@ final class PhoneLink {
             }
             HomeKeyService.saveFromPhone(link, video);
             reply(out, "200 OK", "text/plain", "ok");
+        } else {
+            reply(out, "404 Not Found", "text/plain", "");
+        }
+    }
+
+    /**
+     * The parent's page, at /key/p: nothing on the remote's page points here. The page itself is the same for anyone with
+     * the address; it shows nothing until the TV has accepted the code (ParentWeb gives back a short-lived token).
+     */
+    private static void parentPage(Context c, String key, String method, String sub, java.io.InputStream in, int length, OutputStream out) throws Exception {
+        if (method.equals("GET") && sub.isEmpty()) {
+            try (java.io.InputStream i = c.getAssets().open("parent.html")) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] t = new byte[16384];
+                for (int n; (n = i.read(t)) > 0; ) b.write(t, 0, n);
+                reply(out, "200 OK", "text/html; charset=utf-8", b.toString("UTF-8").replace("%KEY%", key).replace("%LANG%", Lang.code()));
+            }
+        } else if (method.equals("GET") && sub.equals("manifest.json")) {
+            reply(out, "200 OK", "application/manifest+json", "{\"name\":\"" + L10n.t("Screen time") + "\",\"short_name\":\"" + L10n.t("Screen time")
+                    + "\",\"display\":\"standalone\",\"background_color\":\"#0c0c0e\",\"theme_color\":\"#0c0c0e\",\"start_url\":\"/" + key
+                    + "/p\",\"icons\":[{\"src\":\"/" + key + "/icon.png?v=2\",\"sizes\":\"192x192\",\"type\":\"image/png\"}]}");
+        } else if (method.equals("POST") && !sub.isEmpty()) {
+            ParentWeb.Answer a = ParentWeb.handle(c, sub, body(in, length));
+            reply(out, a.status, "application/json; charset=utf-8", a.body);
         } else {
             reply(out, "404 Not Found", "text/plain", "");
         }

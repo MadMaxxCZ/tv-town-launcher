@@ -1133,6 +1133,7 @@ final class ScreenTime {
         s.fails = 0;
         s.coolDown = null;
         saveState(c, s);
+        ParentWeb.signOutAll();   // a phone signed in with the old code shouldn't keep its way in
         return true;
     }
 
