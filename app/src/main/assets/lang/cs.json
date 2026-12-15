@@ -836,5 +836,18 @@
 "They will show again": "Zobrazí se znovu",
 "Trailer behind the top picture (experimental)": "Upoutávka za horním obrázkem (zkušební)",
 "Automatic backup": "Automatická záloha",
-"Top picture skips what I have seen": "Horní obrázek přeskočí, co jsem viděl"
+"Top picture skips what I have seen": "Horní obrázek přeskočí, co jsem viděl",
+"Enter the code with the arrows, then press OK": "Zadej kód šipkami a potvrď tlačítkem OK",
+"Try again in %s": "Zkus to znovu za %s",
+"How long?": "Na jak dlouho?",
+"%d min": "%d min",
+"Custom": "Vlastní",
+"Until end of day": "Do konce dne",
+"Settings": "Nastavení",
+"Only this app": "Jen tato aplikace",
+"Whole TV": "Celá TV",
+"Left and right to choose, OK to unlock": "Vlevo a vpravo vybereš, OK odemkne",
+"Custom minutes": "Vlastní počet minut",
+"minutes": "minut",
+"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Nahoru a dolů: 5 minut, vlevo a vpravo: 1 minuta, OK odemkne"
 }

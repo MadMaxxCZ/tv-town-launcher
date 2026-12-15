@@ -796,5 +796,18 @@
 "out": "out",
 "ov": "ov",
 "RR": "RR",
-"Play": "Reproducir"
+"Play": "Reproducir",
+"Enter the code with the arrows, then press OK": "Introduce el código con las flechas y pulsa OK",
+"Try again in %s": "Inténtalo de nuevo en %s",
+"How long?": "¿Por cuánto tiempo?",
+"%d min": "%d min",
+"Custom": "Otro",
+"Until end of day": "Hasta el final del día",
+"Settings": "Ajustes",
+"Only this app": "Solo esta app",
+"Whole TV": "Toda la TV",
+"Left and right to choose, OK to unlock": "Izquierda y derecha para elegir, OK para desbloquear",
+"Custom minutes": "Minutos a medida",
+"minutes": "minutos",
+"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Arriba y abajo: 5 minutos, izquierda y derecha: 1 minuto, OK para desbloquear"
 }

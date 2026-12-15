@@ -1,0 +1,339 @@
+package com.nareshjagriya.tvtown;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.View;
+
+import androidx.annotation.Nullable;
+
+/**
+ * The lock screen's card: the code from the remote's arrows, then how long to unlock for. One view, hosted both in the
+ * home helper's overlay window (which only gets keys through its onKeyEvent, so the host calls {@link #onKey}) and in
+ * TV Town's own screens (which get keys through normal focus: {@link #dispatchKeyEvent} hands them to onKey as well).
+ * It never depends on view focus or on touch.
+ *
+ * Every arrow adds the same dot, with no sound, glow or movement that depends on the direction, so the code can't be
+ * read off the screen. Give it the whole screen (MATCH_PARENT): the card is drawn in the middle, sized for 720p/1080p.
+ */
+final class UnlockPanel extends View {
+
+    interface Host {
+        /** The code was right and minutes were chosen: minutes is -1 for "until end of day". wholeTv: unlock the TV, not just the app. */
+        void onUnlocked(int minutes, boolean wholeTv);
+
+        /** codeOnly mode: the code was right. */
+        default void onCodeOk() {
+        }
+
+        /** Back pressed with nothing typed (or on the minutes): the host goes back to where the child came from. */
+        void onCancel();
+    }
+
+    private static final int CODE = 0, MINUTES = 1, CUSTOM = 2;
+    private static final int[] PRESETS = {15, 30, 60, 120};
+    // the chips: the presets, then these two
+    private static final int CUSTOM_CHIP = PRESETS.length, DAY_CHIP = PRESETS.length + 1, CHIPS = PRESETS.length + 2;
+    private static final int MAX_CODE = 8, MIN_CUSTOM = 5, MAX_CUSTOM = 600;
+    private static final long SHAKE_MS = 420;
+
+    private final Host host;
+    private final float k;
+    private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shape = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint head, big, small, mid, huge;
+    private final StringBuilder code = new StringBuilder();
+
+    private String title = "", subtitle = "", cancelLabel = "";
+    private boolean codeOnly, opaque = true, showScope, wholeTv = true;
+    @Nullable
+    private Runnable settings;
+
+    private int step = CODE;
+    private int row = 1, chip;   // MINUTES: which row (0 = app/TV choice, 1 = the chips, 2 = Settings) and chip
+    private int custom = 30;
+    private long shakeAt;
+
+    UnlockPanel(Context c, Host host) {
+        super(c);
+        this.host = host;
+        k = c.getResources().getDisplayMetrics().widthPixels / 1920f;
+        setFocusable(true);
+        plate.setColor(0xF2141416);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, 1.5f * k));
+        edge.setColor(0x38FFFFFF);
+        head = Theme.font(c, 44 * k, 700);
+        head.setTextAlign(Paint.Align.CENTER);
+        big = Theme.font(c, 28 * k, 700);
+        mid = Theme.font(c, 30 * k, 400);
+        mid.setTextAlign(Paint.Align.CENTER);
+        mid.setColor(0xB3FFFFFF);
+        small = Theme.font(c, 24 * k, 400);
+        small.setTextAlign(Paint.Align.CENTER);
+        small.setColor(0x99FFFFFF);
+        huge = Theme.font(c, 120 * k, 700);
+        huge.setTextAlign(Paint.Align.CENTER);
+    }
+
+    // ---- what the host sets -------------------------------------------------------------------------------------
+
+    /** The heading ("SmartTube is locked") and the line under it ("Free window starts tomorrow at 7:00"; may be empty). */
+    void setTexts(String title, @Nullable String subtitle) {
+        this.title = title == null ? "" : title;
+        this.subtitle = subtitle == null ? "" : subtitle;
+        invalidate();
+    }
+
+    /** True: a right code calls {@link Host#onCodeOk} at once, without the minutes step (entering the TV's settings). */
+    void setCodeOnly(boolean codeOnly) {
+        this.codeOnly = codeOnly;
+    }
+
+    /** Shows "Only this app / Whole TV" on the minutes step, starting on {@code wholeTv}. Hidden, onUnlocked gets {@code wholeTv}. */
+    void setScopeChoice(boolean show, boolean wholeTv) {
+        showScope = show;
+        this.wholeTv = wholeTv;
+        row = 1;
+    }
+
+    /** An extra "Settings" button under the minutes (null hides it). */
+    void setSettingsButton(@Nullable Runnable onSettings) {
+        settings = onSettings;
+    }
+
+    /** What Back does on an empty code, in words ("Back to TV Town"); empty shows nothing. Already translated. */
+    void setCancelLabel(@Nullable String label) {
+        cancelLabel = label == null ? "" : label;
+        invalidate();
+    }
+
+    /** False: only the card is drawn, over whatever is behind (TV Town's own screens); true (default): a solid dark screen. */
+    void setOpaque(boolean opaque) {
+        this.opaque = opaque;
+        invalidate();
+    }
+
+    /** Back to an empty code. Call whenever it is shown again. */
+    void reset() {
+        code.setLength(0);
+        step = CODE;
+        row = 1;
+        chip = 0;
+        custom = 30;
+        shakeAt = 0;
+        invalidate();
+    }
+
+    // ---- keys ---------------------------------------------------------------------------------------------------
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        return onKey(e) || super.dispatchKeyEvent(e);
+    }
+
+    /**
+     * Every key press for the panel. True if it took the key (all of them, so nothing reaches the app behind), false for
+     * volume, which the host lets through.
+     */
+    boolean onKey(KeyEvent e) {
+        int kc = e.getKeyCode();
+        if (kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN || kc == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        boolean arrow = kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN || kc == KeyEvent.KEYCODE_DPAD_LEFT || kc == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (e.getRepeatCount() > 0 && !(step == CUSTOM && arrow)) return true;   // a held button counts once, except the number
+        boolean ok = kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        boolean back = kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_ESCAPE;
+        if (step == CODE) codeKey(kc, arrow, ok, back);
+        else if (step == MINUTES) minutesKey(kc, ok, back);
+        else customKey(kc, ok, back);
+        invalidate();
+        return true;
+    }
+
+    private void codeKey(int kc, boolean arrow, boolean ok, boolean back) {
+        boolean waiting = ScreenTime.coolDownLeftMs(getContext()) > 0;
+        if (back) {
+            if (code.length() > 0) code.setLength(0);
+            else host.onCancel();
+        } else if (waiting) {
+            return;   // nothing counts while waiting
+        } else if (arrow) {
+            if (code.length() < MAX_CODE) code.append(kc == KeyEvent.KEYCODE_DPAD_UP ? 'U' : kc == KeyEvent.KEYCODE_DPAD_DOWN ? 'D' : kc == KeyEvent.KEYCODE_DPAD_LEFT ? 'L' : 'R');
+        } else if (ok) {
+            String typed = code.toString();
+            code.setLength(0);
+            if (!ScreenTime.validCode(typed)) {   // too short: not a try, nothing counted
+                shakeAt = SystemClock.uptimeMillis();
+            } else if (!ScreenTime.verify(getContext(), typed)) {
+                shakeAt = SystemClock.uptimeMillis();
+            } else if (codeOnly) {
+                host.onCodeOk();
+            } else {
+                step = MINUTES;
+                row = 1;
+                chip = 0;
+            }
+        }
+    }
+
+    private void minutesKey(int kc, boolean ok, boolean back) {
+        if (back) {
+            host.onCancel();
+            return;
+        }
+        int top = showScope ? 0 : 1, bottom = settings != null ? 2 : 1;
+        if (kc == KeyEvent.KEYCODE_DPAD_UP) row = Math.max(top, row - 1);
+        else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) row = Math.min(bottom, row + 1);
+        else if (row == 0) {   // only this app / whole TV
+            if (kc == KeyEvent.KEYCODE_DPAD_LEFT) wholeTv = false;
+            else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) wholeTv = true;
+            else if (ok) wholeTv = !wholeTv;
+        } else if (row == 1) {
+            if (kc == KeyEvent.KEYCODE_DPAD_LEFT) chip = Math.max(0, chip - 1);
+            else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) chip = Math.min(CHIPS - 1, chip + 1);
+            else if (ok) {
+                if (chip == CUSTOM_CHIP) step = CUSTOM;
+                else host.onUnlocked(chip == DAY_CHIP ? ScreenTime.END_OF_DAY : PRESETS[chip], wholeTv);
+            }
+        } else if (ok && settings != null) {
+            settings.run();
+        }
+    }
+
+    private void customKey(int kc, boolean ok, boolean back) {
+        if (back) step = MINUTES;
+        else if (kc == KeyEvent.KEYCODE_DPAD_UP) custom = Math.min(MAX_CUSTOM, custom + 5);
+        else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) custom = Math.max(MIN_CUSTOM, custom - 5);
+        else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) custom = Math.min(MAX_CUSTOM, custom + 1);
+        else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) custom = Math.max(MIN_CUSTOM, custom - 1);
+        else if (ok) host.onUnlocked(custom, wholeTv);
+    }
+
+    // ---- drawing ------------------------------------------------------------------------------------------------
+
+    private static float centreY(Paint p, float y) {
+        return y - (p.ascent() + p.descent()) / 2;
+    }
+
+    private void button(Canvas c, RectF r, String label, boolean focused, boolean chosen) {
+        float rad = r.height() / 2;
+        if (focused) {
+            shape.setStyle(Paint.Style.FILL);
+            shape.setColor(0xFFFFFFFF);
+            c.drawRoundRect(r, rad, rad, shape);
+        } else {
+            shape.setStyle(Paint.Style.FILL);
+            shape.setColor(chosen ? 0x38FFFFFF : 0x1FFFFFFF);
+            c.drawRoundRect(r, rad, rad, shape);
+            if (chosen) {   // the current choice of a pair keeps an outline when the focus is elsewhere
+                shape.setStyle(Paint.Style.STROKE);
+                shape.setStrokeWidth(Math.max(1f, 2f * k));
+                shape.setColor(0xCCFFFFFF);
+                c.drawRoundRect(r, rad, rad, shape);
+            }
+        }
+        big.setTextAlign(Paint.Align.CENTER);
+        big.clearShadowLayer();
+        big.setColor(focused ? 0xFF111114 : 0xD9FFFFFF);
+        c.drawText(label, r.centerX(), centreY(big, r.centerY()), big);
+        big.setColor(Theme.WHITE);
+    }
+
+    private String minutesLabel(int m) {
+        return String.format(L10n.t("%d min"), m);
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        int w = getWidth(), h = getHeight();
+        if (opaque) c.drawColor(Theme.INK);
+        float cw = 1100 * k, ch = 640 * k, left = (w - cw) / 2f, top = (h - ch) / 2f;
+        RectF card = new RectF(left, top, left + cw, top + ch);
+        c.drawRoundRect(card, 40 * k, 40 * k, plate);
+        c.drawRoundRect(card, 40 * k, 40 * k, edge);
+        float cx = card.centerX();
+        if (step == CODE) drawCode(c, card, cx);
+        else if (step == MINUTES) drawMinutes(c, card, cx);
+        else drawCustom(c, card, cx);
+    }
+
+    private void drawCode(Canvas c, RectF card, float cx) {
+        c.drawText(fit(title, head, card.width() - 100 * k), cx, card.top + 110 * k, head);
+        if (!subtitle.isEmpty()) c.drawText(fit(subtitle, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
+        // the dots: the same for every arrow; the slots are empty rings
+        long since = SystemClock.uptimeMillis() - shakeAt;
+        float dx = 0;
+        if (shakeAt != 0 && since < SHAKE_MS) {
+            dx = (float) (Math.sin(since / 35.0) * 22 * k * (1 - since / (double) SHAKE_MS));
+            postInvalidateOnAnimation();
+        }
+        int slots = Math.max(6, code.length()), filled = code.length();
+        float gap = 64 * k, r = 15 * k, x0 = cx + dx - (slots - 1) * gap / 2f, y = card.top + 320 * k;
+        for (int i = 0; i < slots; i++) {
+            if (i < filled) {
+                shape.setStyle(Paint.Style.FILL);
+                shape.setColor(0xFFFFFFFF);
+                c.drawCircle(x0 + i * gap, y, r, shape);
+            } else {
+                shape.setStyle(Paint.Style.STROKE);
+                shape.setStrokeWidth(Math.max(1f, 2.5f * k));
+                shape.setColor(0x66FFFFFF);
+                c.drawCircle(x0 + i * gap, y, r - 1.5f * k, shape);
+            }
+        }
+        long wait = ScreenTime.coolDownLeftMs(getContext());
+        if (wait > 0) {
+            long s = (wait + 999) / 1000;
+            c.drawText(String.format(L10n.t("Try again in %s"), String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)), cx, card.top + 450 * k, mid);
+            postInvalidateDelayed(250);
+        } else {
+            c.drawText(L10n.t("Enter the code with the arrows, then press OK"), cx, card.top + 450 * k, mid);
+        }
+        if (!cancelLabel.isEmpty()) c.drawText(fit(cancelLabel, small, card.width() - 100 * k), cx, card.top + 570 * k, small);
+    }
+
+    private void drawMinutes(Canvas c, RectF card, float cx) {
+        c.drawText(L10n.t("How long?"), cx, card.top + 110 * k, head);
+        if (!title.isEmpty()) c.drawText(fit(title, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
+        float bh = 76 * k;
+        if (showScope) {
+            float y = card.top + 215 * k, bw = 280 * k;
+            button(c, new RectF(cx - bw - 8 * k, y, cx - 8 * k, y + bh), L10n.t("Only this app"), row == 0 && !wholeTv, !wholeTv);
+            button(c, new RectF(cx + 8 * k, y, cx + bw + 8 * k, y + bh), L10n.t("Whole TV"), row == 0 && wholeTv, wholeTv);
+        }
+        // the chips in one row, each as wide as its words
+        String[] labels = new String[CHIPS];
+        float[] widths = new float[CHIPS];
+        float total = 0, gap = 14 * k;
+        for (int i = 0; i < CHIPS; i++) {
+            labels[i] = i < PRESETS.length ? minutesLabel(PRESETS[i]) : i == CUSTOM_CHIP ? L10n.t("Custom") : L10n.t("Until end of day");
+            widths[i] = big.measureText(labels[i]) + 56 * k;
+            total += widths[i] + (i > 0 ? gap : 0);
+        }
+        float x = cx - total / 2f, y = card.top + 330 * k;
+        for (int i = 0; i < CHIPS; i++) {
+            button(c, new RectF(x, y, x + widths[i], y + bh), labels[i], row == 1 && chip == i, false);
+            x += widths[i] + gap;
+        }
+        if (settings != null) {
+            float bw = 300 * k, sy = card.top + 450 * k;
+            button(c, new RectF(cx - bw / 2, sy, cx + bw / 2, sy + bh), L10n.t("Settings"), row == 2, false);
+        }
+        c.drawText(L10n.t("Left and right to choose, OK to unlock"), cx, card.top + 580 * k, small);
+    }
+
+    private void drawCustom(Canvas c, RectF card, float cx) {
+        c.drawText(L10n.t("Custom minutes"), cx, card.top + 110 * k, head);
+        c.drawText(String.valueOf(custom), cx, centreY(huge, card.top + 300 * k), huge);
+        c.drawText(L10n.t("minutes"), cx, card.top + 400 * k, mid);
+        c.drawText(L10n.t("Up and down: 5 minutes, left and right: 1 minute, OK to unlock"), cx, card.top + 540 * k, small);
+    }
+
+    private String fit(String s, Paint p, float width) {
+        return android.text.TextUtils.ellipsize(s, new android.text.TextPaint(p), width, android.text.TextUtils.TruncateAt.END).toString();
+    }
+}
