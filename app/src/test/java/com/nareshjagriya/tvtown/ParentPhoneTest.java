@@ -119,4 +119,19 @@ public class ParentPhoneTest {
         assertNull(ParentPhone.parseBody("ok:other:1", "n0nce", 1));
         assertNull(ParentPhone.parseBody("ok:n0nce:30", "n0nce", 1));
     }
+
+    @Test
+    public void untilTheEndOfTheDayIsAskedAsThat() throws Exception {
+        org.json.JSONObject o = ParentPhone.actionsMessage("ask", "https://ntfy.sh/reply", "n0nce", -1, "T", "M", "Allow day", "Only 15 min", "Deny");
+        org.json.JSONArray a = o.getJSONArray("actions");
+        assertEquals("ok:n0nce:-1", a.getJSONObject(0).getString("body"));
+        assertEquals("ok:n0nce:15", a.getJSONObject(1).getString("body"));
+        assertEquals(3, a.length());
+        assertEquals(-1, ParentPhone.parseBody("ok:n0nce:-1", "n0nce", -1).minutes);
+        assertEquals(15, ParentPhone.parseBody("ok:n0nce:15", "n0nce", -1).minutes);
+        assertEquals(240, ParentPhone.parseBody("ok:n0nce:240", "n0nce", -1).minutes);
+        // a plain request can't be answered with the whole day
+        assertNull(ParentPhone.parseBody("ok:n0nce:-1", "n0nce", 30));
+        assertNull(ParentPhone.parseBody("ok:n0nce:0", "n0nce", -1));
+    }
 }

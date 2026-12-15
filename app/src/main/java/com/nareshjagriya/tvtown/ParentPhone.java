@@ -118,7 +118,7 @@ final class ParentPhone {
     // ---- asking -------------------------------------------------------------------------------------------------
 
     /**
-     * Asks for {@code minutes} for {@code scope} (a package, or ScreenTime.TV; never SETTINGS, which only a code opens).
+     * Asks for {@code minutes} (-1: until the end of the day) for {@code scope} (a package, or ScreenTime.TV; never SETTINGS, which only a code opens).
      * {@code appLabel} is only for the pop-up's text. Everything on the network runs in the background, the callback
      * on the main thread. A request still waiting is dropped first.
      */
@@ -138,8 +138,8 @@ final class ParentPhone {
                 ? resetMessage(askTopic, server + "/" + replyTopic, nonce, L10n.t("TV: forgotten code"), L10n.t("Someone on the TV asks to choose a new code. Allow only if it is you"),
                         L10n.t("Allow a new code"), L10n.t("Deny"))
                 : actionsMessage(askTopic, server + "/" + replyTopic, nonce, minutes,
-                        String.format(L10n.t("TV: request for %d min"), minutes), appLabel,
-                        L10n.t("Allow %d min"), L10n.t("Only 15 min"), L10n.t("Deny"))).toString();
+                        minutes < 0 ? L10n.t("TV: request until the end of the day") : String.format(L10n.t("TV: request for %d min"), minutes), appLabel,
+                        minutes < 0 ? L10n.t("Allow until the end of the day") : L10n.t("Allow %d min"), L10n.t("Only 15 min"), L10n.t("Deny"))).toString();
         waitingSince = System.currentTimeMillis();
         new Thread(() -> {
             if (!post(server, json)) {
@@ -265,7 +265,7 @@ final class ParentPhone {
         try {
             JSONArray actions = new JSONArray();
             actions.put(action(String.format(allowFmt, minutes), replyUrl, "ok:" + nonce + ":" + minutes));
-            if (minutes > 15) actions.put(action(only15, replyUrl, "ok:" + nonce + ":15"));
+            if (minutes > 15 || minutes < 0) actions.put(action(only15, replyUrl, "ok:" + nonce + ":15"));
             actions.put(action(deny, replyUrl, "no:" + nonce));
             return new JSONObject().put("topic", askTopic).put("title", title).put("message", text).put("priority", 4)
                     .put("tags", new JSONArray().put("tv")).put("actions", actions);
@@ -312,7 +312,8 @@ final class ParentPhone {
         if (p.length == 3 && p[0].equals("ok") && p[1].equals(nonce)) {
             try {
                 int m = Integer.parseInt(p[2]);
-                if (m > 0 && m <= asked) return new Reply(true, m);   // never more than was asked
+                // never more than was asked; -1 (until the end of the day) only when that was asked, and then anything goes
+                if (m == -1 ? asked == -1 : m > 0 && (asked < 0 || m <= asked)) return new Reply(true, m);
             } catch (NumberFormatException ignored) {
                 // not a number: not ours
             }

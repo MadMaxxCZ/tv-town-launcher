@@ -296,9 +296,9 @@ final class UnlockPanel extends View {
         }
     }
 
-    /** The minutes asked of a parent: what was picked, but not "until midnight" (that is 2 hours). */
+    /** The minutes asked of a parent: what was picked, "until the end of the day" included (-1). */
     private int askMinutes() {
-        return chosen == ScreenTime.END_OF_DAY ? 120 : chosen;
+        return chosen;
     }
 
     private void howKey(int kc, boolean ok, boolean back) {
@@ -524,7 +524,7 @@ final class UnlockPanel extends View {
                     : String.format(L10n.t("Next request in %s"), String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60));
             postInvalidateDelayed(250);
         } else {
-            caption = String.format(L10n.t("Asks for %s"), minutesLabel(askMinutes()));
+            caption = String.format(L10n.t("Asks for %s"), askMinutes() < 0 ? L10n.t("until the end of the day") : minutesLabel(askMinutes()));
         }
         choiceCard(c, right, L10n.t("Ask a parent"), caption, how == 1);
         if (!notice.isEmpty()) c.drawText(fit(notice, mid, room), cx, card.top + 470 * k, mid);
