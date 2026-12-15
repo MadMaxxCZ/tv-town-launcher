@@ -176,10 +176,14 @@ Vypnutí ale také vyžaduje kód.
 Problém: služební telefon, žádná aplikace mimo Google Play, a TV doma není vidět z internetu.
 Řešení: **ntfy** (ntfy.sh), jednoduchá otevřená služba na push notifikace přes HTTP.
 
-- Aplikace **ntfy** je přímo **na Google Play** (autor Philipp Heckel). Kdyby na služebním telefonu nešla
-  ani ta, funguje **webová verze ntfy.sh/app v Chrome** s notifikacemi prohlížeče (nic se neinstaluje).
-  Jestli webové notifikace ukazují i tlačítka akcí, je potřeba ověřit; v nejhorším případě odkaz
-  v notifikaci otevře malou stránku s tlačítky.
+- Rodič má aplikaci **ntfy** z Google Play. **Požadavek: notifikace sama vyskočí a schválí se jedním
+  ťuknutím přímo v ní.** Rodič nic neotevírá a nic nehledá, žádný prohlížeč ani aplikace. To ntfy umí:
+  - zprávy s `Priority: high` (4) se v Androidu ukážou jako vyskakovací (heads-up) notifikace i se zvukem,
+  - tlačítka typu `http` udělá aplikace ntfy **na pozadí** po ťuknutí přímo v notifikaci, nic se neotevře,
+  - `clear=true` u tlačítka notifikaci po ťuknutí sama zavře.
+- Párování je jednou: QR kód na TV obsahuje odkaz `ntfy://ntfy.sh/<askTopic>`. Fotoaparát ho otevře
+  rovnou v aplikaci ntfy s nabídkou „Přihlásit k odběru“. V ntfy doporučit u tématu zapnout
+  *Okamžité doručení* (instant delivery), aby notifikace chodila bez zpoždění i při úsporném režimu.
 - Nepotřebujeme vlastní server: TV i telefon se jen připojují ven na ntfy.sh. Nastavení umožní i vlastní
   ntfy server.
 - Alternativa: **Telegram bot** (Telegram je na Google Play, tlačítka v chatu fungují spolehlivě). Nastavení je
@@ -192,8 +196,8 @@ Průběh:
    `https://ntfy.sh/<askTopic>`. Rodič ho naskenuje a v ntfy se k tématu přihlásí. Tlačítko
    „Poslat zkušební notifikaci“.
 2. Dítě na zámku zvolí **„Požádat rodiče“** → vybere 15 / 30 / 60 / 120 min.
-3. TV pošle `POST https://ntfy.sh/<askTopic>` s textem „TV: žádost o 30 min (SmartTube)“ a s akcemi
-   (hlavička `Actions`, ntfy umí max 3 tlačítka):
+3. TV pošle `POST https://ntfy.sh/<askTopic>` s textem „TV: žádost o 30 min (SmartTube)“, `Priority: high`,
+   `Tags: tv` a s akcemi (hlavička `Actions`, max 3 tlačítka, všechna s `clear=true`):
    `http, Povolit 30 min, https://ntfy.sh/<replyTopic>, body=ok:<nonce>:30` ·
    `http, Jen 15 min, …, body=ok:<nonce>:15` · `http, Zamítnout, …, body=no:<nonce>`
 4. TV mezitím poslouchá `GET https://ntfy.sh/<replyTopic>/json` (stream, jen dokud žádost čeká, max
@@ -283,5 +287,6 @@ přestávka uprostřed videa, restart TV, Home/Back na zámku, držená hlasitos
 4. Nastavení z telefonu ano, na skryté adrese a za kódem (bod 6b).
 5. Žádost o minuty na telefon přes ntfy (bod 6a).
 
-Zbývá ověřit: jestli na služebním telefonu jde aplikace ntfy z Google Play, nebo aspoň notifikace z
-ntfy.sh v Chrome.
+Rodič má aplikaci ntfy z Google Play. Schvaluje se jen tlačítky ve vyskakovací notifikaci, bez otevírání
+čehokoli (bod 6a). Při testu ověřit, že tlačítka jsou vidět ve vyskakovací notifikaci na rodičově telefonu
+(některé verze Androidu je ukážou až po stažení notifikace dolů).
