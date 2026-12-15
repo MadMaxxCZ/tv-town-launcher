@@ -47,9 +47,10 @@ final class ScreenLock {
      */
     static boolean check(Activity a, @Nullable String pkg, Runnable again) {
         ScreenTime.Decision d = ScreenTime.checkLaunch(a, pkg);
-        if (!d.needsCode()) return true;   // allowed (a rest is a later phase and the helper handles it)
+        if (d.allowed()) return true;
         if (a.isFinishing() || a.isDestroyed() || shownOn(a)) return false;   // one card at a time
-        ask(a, d, again);
+        if (d.isBreak()) askBreak(a, d, again);
+        else ask(a, d, again);
         return false;
     }
 
@@ -72,7 +73,7 @@ final class ScreenLock {
 
     /** Without a screen to ask on (the phone remote): may this start? */
     static boolean allows(Context c, @Nullable Intent i) {
-        return !ScreenTime.checkLaunch(c, i == null ? null : packageOf(c, i)).needsCode();
+        return ScreenTime.checkLaunch(c, i == null ? null : packageOf(c, i)).allowed();
     }
 
     /**
@@ -115,6 +116,37 @@ final class ScreenLock {
         p.setCodeOnly(settings);
         if (!wholeTv && !settings) p.setScopeChoice(true, false);
         p.setTexts(wholeTv ? L10n.t("The TV is locked") : String.format(L10n.t("%s is locked"), name), whenFree(a, d.nextFree));
+        p.setCancelLabel(L10n.t("Back to cancel"));
+        show(a, p, null);
+    }
+
+    /** A break refused what TV Town was about to start: the countdown, and the code to end the break early. */
+    private static void askBreak(Activity a, ScreenTime.Decision d, Runnable action) {
+        UnlockPanel p = new UnlockPanel(a, new UnlockPanel.Host() {
+            @Override
+            public void onUnlocked(int minutes, boolean tv) {
+            }
+
+            @Override
+            public void onCodeOk() {
+                ScreenTime.endBreak(a, d.scope);
+                done(a, action);
+            }
+
+            @Override
+            public void onBreakOver() {
+                a.getWindow().getDecorView().post(() -> hide(a));   // over by itself: nothing starts until it is asked again
+            }
+
+            @Override
+            public void onCancel() {
+                hide(a);
+            }
+        });
+        p.setOpaque(false);
+        p.setCodeOnly(true);
+        p.setBreak(() -> ScreenTime.breakLeftMs(a, d.scope));
+        p.setTexts(L10n.t("Break"), null);
         p.setCancelLabel(L10n.t("Back to cancel"));
         show(a, p, null);
     }

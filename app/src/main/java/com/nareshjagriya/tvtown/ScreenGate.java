@@ -25,6 +25,9 @@ final class ScreenGate implements UnlockPanel.Host {
 
         /** Back or Home: the gate has closed itself; take the child to TV Town. */
         void cancelled();
+
+        /** The break ran out: look again (the gate closes if nothing else locks), and leave the video paused. */
+        void breakOver();
     }
 
     private final Context ctx;
@@ -33,6 +36,7 @@ final class ScreenGate implements UnlockPanel.Host {
     private final UnlockPanel panel;
     private boolean shown;
     private String scope = "", pkg = "";
+    private boolean resting;
 
     ScreenGate(Context ctx, WindowManager wm, Callback callback) {
         this.ctx = ctx;
@@ -52,21 +56,29 @@ final class ScreenGate implements UnlockPanel.Host {
 
     /** Already showing for this lock (so the same answer again does not wipe a code half typed). */
     boolean showsFor(ScreenTime.Decision d, @Nullable String pkg) {
-        return shown && scope.equals(d.scope) && this.pkg.equals(pkg == null ? "" : pkg);
+        return shown && scope.equals(d.scope) && resting == d.isBreak() && this.pkg.equals(pkg == null ? "" : pkg);
     }
 
-    /** Shows the lock for a NEED_CODE answer about {@code pkg} (the app in front). */
+    /** True while the break card is up (when it closes the video stays paused). */
+    boolean isResting() {
+        return shown && resting;
+    }
+
+    /** Shows the lock for a NEED_CODE or BREAK answer about {@code pkg} (the app in front). */
     void show(ScreenTime.Decision d, @Nullable String pkg) {
         scope = d.scope;
         this.pkg = pkg == null ? "" : pkg;
+        resting = d.isBreak();
         boolean app = !ScreenTime.TV.equals(scope) && !ScreenTime.SETTINGS.equals(scope);
         String title = ScreenTime.SETTINGS.equals(scope) ? L10n.t("TV settings are locked")
                 : app ? String.format(L10n.t("%s is locked"), label(scope)) : L10n.t("The TV is locked");
         panel.reset();
-        panel.setTexts(title, when(d.nextFree));
-        panel.setCodeOnly(ScreenTime.SETTINGS.equals(scope));
+        panel.setTexts(title, d.isLimit() ? L10n.t("Today's limit is used up") : when(d.nextFree));
+        // a break: the countdown first; the code (OK) only ends it early, and does not ask how long
+        panel.setCodeOnly(ScreenTime.SETTINGS.equals(scope) || resting);
         panel.setScopeChoice(app, false);   // an app: only it to begin with, the whole TV is one step away
         panel.setCancelLabel(L10n.t("Back to TV Town"));
+        panel.setBreak(resting ? () -> ScreenTime.breakLeftMs(ctx, scope) : null);
         if (shown) return;
         // Opaque and full screen, like the card in TV Town but over another app; not focusable, keys come from the helper.
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -115,8 +127,14 @@ final class ScreenGate implements UnlockPanel.Host {
 
     @Override
     public void onCodeOk() {
-        ScreenTime.grant(ctx, ScreenTime.SETTINGS, ScreenTime.SETTINGS_MINUTES);
+        if (resting) ScreenTime.endBreak(ctx, scope);   // the parent's code ends the break early
+        else ScreenTime.grant(ctx, ScreenTime.SETTINGS, ScreenTime.SETTINGS_MINUTES);
         done(true);
+    }
+
+    @Override
+    public void onBreakOver() {
+        if (shown && resting) callback.breakOver();
     }
 
     @Override

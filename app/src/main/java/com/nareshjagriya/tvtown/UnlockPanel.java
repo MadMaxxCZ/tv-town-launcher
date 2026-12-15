@@ -29,11 +29,15 @@ final class UnlockPanel extends View {
         default void onCodeOk() {
         }
 
+        /** break mode: the break ran out by itself. */
+        default void onBreakOver() {
+        }
+
         /** Back pressed with nothing typed (or on the minutes): the host goes back to where the child came from. */
         void onCancel();
     }
 
-    private static final int CODE = 0, MINUTES = 1, CUSTOM = 2;
+    private static final int CODE = 0, MINUTES = 1, CUSTOM = 2, BREAK = 3;
     private static final int[] PRESETS = {15, 30, 60, 120};
     // the chips: the presets, then these two
     private static final int CUSTOM_CHIP = PRESETS.length, DAY_CHIP = PRESETS.length + 1, CHIPS = PRESETS.length + 2;
@@ -51,6 +55,12 @@ final class UnlockPanel extends View {
     private boolean codeOnly, opaque = true, showScope, wholeTv = true;
     @Nullable
     private Runnable settings;
+
+    /** Break mode: ms left of the break (null: not a break), and the short tips shown while it lasts. */
+    @Nullable
+    private java.util.function.LongSupplier breakLeft;
+    private boolean breakOverSent;
+    private static final String[] TIPS = {"Stretch your legs", "Have a glass of water", "Look out of the window"};
 
     private int step = CODE;
     private int row = 1, chip;   // MINUTES: which row (0 = app/TV choice, 1 = the chips, 2 = Settings) and chip
@@ -100,6 +110,18 @@ final class UnlockPanel extends View {
         row = 1;
     }
 
+    /**
+     * Break mode: a big countdown instead of the code. OK goes on to the code (set {@link #setCodeOnly}), which ends the
+     * break early; Back goes back to the countdown, and from there the host's onCancel. null leaves the mode.
+     */
+    void setBreak(@Nullable java.util.function.LongSupplier left) {
+        breakLeft = left;
+        breakOverSent = false;
+        code.setLength(0);
+        step = left != null ? BREAK : CODE;
+        invalidate();
+    }
+
     /** An extra "Settings" button under the minutes (null hides it). */
     void setSettingsButton(@Nullable Runnable onSettings) {
         settings = onSettings;
@@ -120,7 +142,8 @@ final class UnlockPanel extends View {
     /** Back to an empty code. Call whenever it is shown again. */
     void reset() {
         code.setLength(0);
-        step = CODE;
+        step = breakLeft != null ? BREAK : CODE;
+        breakOverSent = false;
         row = 1;
         chip = 0;
         custom = 30;
@@ -147,17 +170,24 @@ final class UnlockPanel extends View {
         if (e.getRepeatCount() > 0 && !(step == CUSTOM && arrow)) return true;   // a held button counts once, except the number
         boolean ok = kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_NUMPAD_ENTER;
         boolean back = kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_ESCAPE;
-        if (step == CODE) codeKey(kc, arrow, ok, back);
+        if (step == BREAK) breakKey(ok, back);
+        else if (step == CODE) codeKey(kc, arrow, ok, back);
         else if (step == MINUTES) minutesKey(kc, ok, back);
         else customKey(kc, ok, back);
         invalidate();
         return true;
     }
 
+    private void breakKey(boolean ok, boolean back) {
+        if (back) host.onCancel();
+        else if (ok) step = CODE;
+    }
+
     private void codeKey(int kc, boolean arrow, boolean ok, boolean back) {
         boolean waiting = ScreenTime.coolDownLeftMs(getContext()) > 0;
         if (back) {
             if (code.length() > 0) code.setLength(0);
+            else if (breakLeft != null) step = BREAK;
             else host.onCancel();
         } else if (waiting) {
             return;   // nothing counts while waiting
@@ -256,9 +286,26 @@ final class UnlockPanel extends View {
         c.drawRoundRect(card, 40 * k, 40 * k, plate);
         c.drawRoundRect(card, 40 * k, 40 * k, edge);
         float cx = card.centerX();
-        if (step == CODE) drawCode(c, card, cx);
+        if (step == BREAK) drawBreak(c, card, cx);
+        else if (step == CODE) drawCode(c, card, cx);
         else if (step == MINUTES) drawMinutes(c, card, cx);
         else drawCustom(c, card, cx);
+    }
+
+    private void drawBreak(Canvas c, RectF card, float cx) {
+        long left = breakLeft == null ? 0 : breakLeft.getAsLong();
+        if (left <= 0 && !breakOverSent) {
+            breakOverSent = true;
+            post(host::onBreakOver);   // not from inside onDraw: the host takes the view away
+        }
+        long s = (Math.max(0, left) + 999) / 1000;
+        c.drawText(L10n.t("Break"), cx, card.top + 110 * k, head);
+        c.drawText(String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60), cx, centreY(huge, card.top + 270 * k), huge);
+        // a new tip every 10 seconds
+        c.drawText(fit(L10n.t(TIPS[(int) (SystemClock.uptimeMillis() / 10_000 % TIPS.length)]), mid, card.width() - 100 * k), cx, card.top + 410 * k, mid);
+        c.drawText(fit(L10n.t("OK: end the break with the code"), small, card.width() - 100 * k), cx, card.top + 540 * k, small);
+        if (!cancelLabel.isEmpty()) c.drawText(fit(cancelLabel, small, card.width() - 100 * k), cx, card.top + 580 * k, small);
+        postInvalidateDelayed(500);
     }
 
     private void drawCode(Canvas c, RectF card, float cx) {

@@ -15,6 +15,8 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
+import androidx.annotation.Nullable;
+
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -547,7 +549,8 @@ public class HomeKeyService extends AccessibilityService {
             screenOn = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, Intent i) {
-                    screenCheck();
+                    screenCheck();   // also on screen off: the time until now is counted as use before the rest starts
+                    if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) return;
                     if (!wakeHome(c) || !tvTownIsHome(c)) return;
                     long on = SystemClock.elapsedRealtime();
                     main.postDelayed(() -> {
@@ -555,7 +558,9 @@ public class HomeKeyService extends AccessibilityService {
                     }, WAKE_DELAY_MS);
                 }
             };
-            Perms.listen(this, screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
+            IntentFilter on = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            on.addAction(Intent.ACTION_SCREEN_OFF);
+            Perms.listen(this, screenOn, on);
         }
         if (timeChanged == null) {
             // A moved clock moves the free windows, so look again (grants run on the uptime clock and don't move).
@@ -686,7 +691,8 @@ public class HomeKeyService extends AccessibilityService {
     private ScreenGate gate;
     private boolean tickOn;
     private long cancelledAt;
-    private String warned5 = "", warned1 = "";
+    private String warned5 = "", warned1 = "", warnedLimit5 = "", warnedLimit1 = "";
+    private boolean breakWarned, restNoted;
     private final List<android.media.session.MediaController> pausedByUs = new java.util.ArrayList<>();
     private final ScreenTime.Listener screenListener = () -> main.post(this::screenCheck);
     private final Runnable screenTick = () -> {
@@ -701,6 +707,11 @@ public class HomeKeyService extends AccessibilityService {
                 public void unlocked() {
                     filterKeys();
                     resumePaused();
+                }
+
+                @Override
+                public void breakOver() {
+                    main.post(HomeKeyService.this::screenCheck);
                 }
 
                 @Override
@@ -719,8 +730,9 @@ public class HomeKeyService extends AccessibilityService {
 
     /**
      * Looks at the app in front and shows or removes the lock. Runs when the front app changes, every 30 seconds while
-     * Screen time is on (a window or an unlock ending with the child still in the same app), and when the rules, the
-     * clock or the screen change. Costs a flag check when Screen time is off.
+     * Screen time is on (a window or an unlock ending, a break or a daily limit coming, with the child still in the same
+     * app), and when the rules, the clock or the screen change. It also counts the use for breaks and daily limits (the
+     * tick is the clock of that). Costs a flag check when Screen time is off.
      */
     private void screenCheck() {
         boolean showing = gate != null && gate.isShowing();
@@ -739,11 +751,13 @@ public class HomeKeyService extends AccessibilityService {
         // The TV's own home screens are not content to lock (TV Town is opened from them when it is the home).
         // Nothing known yet (just started) counts as TV Town, so the lock never covers a screen it hasn't seen.
         String pkg = front == null || front.isEmpty() || launchers.contains(front) ? ScreenTime.OWN : front;
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        ScreenTime.tick(this, pkg, pm == null || pm.isInteractive(), showing);   // nothing is counted while a lock covers the screen
         ScreenTime.Decision d = ScreenTime.check(this, pkg);
-        if (d.needsCode()) {
+        if (d.needsCode() || d.isBreak()) {
             if (SystemClock.uptimeMillis() - cancelledAt < CANCEL_GRACE_MS) return;
             if (showing && gate.showsFor(d, pkg)) return;
-            pausePlayback();
+            pausePlayback(true);
             gate().show(d, pkg);
             filterKeys();
             return;
@@ -751,15 +765,19 @@ public class HomeKeyService extends AccessibilityService {
         if (showing) {
             // Keyboards, permission pop-ups and the like come to the front over a locked app: the lock stays under them.
             if (ScreenTime.isChrome(pkg) && !ScreenTime.OWN.equals(pkg) && !launchers.contains(front)) return;
+            boolean wasRest = gate.isResting();
             gate.hide();
             filterKeys();
-            resumePaused();
+            if (wasRest) pausedByUs.clear();   // after a break the video stays paused: the child starts it again
+            else resumePaused();
         }
+        restInTvTown(pkg);
         warnSoon();
+        warnUsage(ScreenTime.OWN.equals(pkg) || ScreenTime.isChrome(pkg) ? null : pkg);
     }
 
     /** Pauses everything that is playing, so nothing carries on behind the lock; remembers what we paused. */
-    private void pausePlayback() {
+    private void pausePlayback(boolean remember) {
         try {
             android.media.session.MediaSessionManager m = getSystemService(android.media.session.MediaSessionManager.class);
             List<android.media.session.MediaController> all = m == null ? null : m.getActiveSessions(new ComponentName(this, MediaWatch.class));
@@ -767,12 +785,55 @@ public class HomeKeyService extends AccessibilityService {
             for (android.media.session.MediaController c : all) {
                 if (!TvTools.playing(c)) continue;
                 c.getTransportControls().pause();
+                if (!remember) continue;
                 boolean known = false;
                 for (android.media.session.MediaController o : pausedByUs) known |= o.getSessionToken().equals(c.getSessionToken());
                 if (!known) pausedByUs.add(c);
             }
         } catch (SecurityException noAccess) {
             android.util.Log.w("ScreenTime", "can't pause: no notification access");
+        }
+    }
+
+    /**
+     * A break of the whole TV leaves TV Town itself open (to browse), but nothing may play from it: what TV Town started
+     * before the break is paused here (on the tick, so a child pressing play again waits for the next one), and what it
+     * starts during the break is refused where it starts (ScreenLock.check). Said once.
+     */
+    private void restInTvTown(String pkg) {
+        boolean resting = ScreenTime.OWN.equals(pkg) && ScreenTime.breakLeftMs(this, ScreenTime.TV) > 0;
+        if (!resting) {
+            restNoted = false;
+            return;
+        }
+        pausePlayback(false);
+        if (!restNoted) {
+            restNoted = true;
+            note(L10n.t("Break time: nothing plays from TV Town"), 6000);
+        }
+    }
+
+    /** "A break in a minute", and "5 / 1 minute of today's limit left" in the corner; each once. */
+    private void warnUsage(@Nullable String pkg) {
+        ScreenTime.Soon x = ScreenTime.soon(this, pkg);
+        if (x.untilBreakMs >= 0 && x.untilBreakMs <= 60_000L) {
+            if (!breakWarned) {
+                breakWarned = true;
+                note(L10n.t("A break in one minute"), 6000);
+            }
+        } else if (x.untilBreakMs < 0 || x.untilBreakMs > 90_000L) {
+            breakWarned = false;   // the use counter started again: warn before the next break too
+        }
+        long left = x.untilLimitMs;
+        if (left < 0 || left > 5 * 60_000L) return;
+        String key = x.limitScope + java.time.LocalDate.now();
+        if (left <= 60_000L) {
+            if (key.equals(warnedLimit1)) return;
+            warnedLimit1 = warnedLimit5 = key;
+            note(L10n.t("Today's limit: 1 minute left"), 6000);
+        } else if (!key.equals(warnedLimit5)) {
+            warnedLimit5 = key;
+            note(L10n.t("Today's limit: 5 minutes left"), 6000);
         }
     }
 

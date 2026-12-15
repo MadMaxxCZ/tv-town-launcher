@@ -8,6 +8,10 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 public class ScreenTimeTest {
 
@@ -441,5 +445,264 @@ public class ScreenTimeTest {
         assertEquals(s.grants.get(YT).untilElapsed, back.grants.get(YT).untilElapsed);
         assertEquals(s.grants.get(YT).untilWall, back.grants.get(YT).untilWall);
         assertEquals(5, back.coolDown.untilElapsed);
+    }
+
+    // ---- breaks, daily limits, own schedules --------------------------------------------------------------------
+
+    private static final LocalDateTime MON_16 = LocalDateTime.of(2026, 12, 14, 16, 0);   // inside the weekday window 16-18
+    private static final Set<String> TV_ONLY = Collections.singleton(ScreenTime.TV);
+
+    /** Monday 16:00 plus {@code sec} seconds on every clock. */
+    private static ScreenTime.Now t(long sec) {
+        return new ScreenTime.Now(MON_16.plusSeconds(sec), 1_000_000L + sec * 1000, 1_800_000_000_000L + sec * 1000);
+    }
+
+    /** Ticks every 30 s from {@code from} to {@code to} (seconds after 16:00) with the same scopes in use. */
+    private static void run(ScreenTime.Rules r, ScreenTime.State s, Set<String> active, long from, long to) {
+        for (long sec = from; sec <= to; sec += 30) ScreenTime.tick(r, s, active, t(sec));
+    }
+
+    private static Set<String> set(String... x) {
+        return new HashSet<>(Arrays.asList(x));
+    }
+
+    private static ScreenTime.Rules withBreak() {
+        ScreenTime.Rules r = rules();
+        r.tvBreak = new ScreenTime.Break(30, 5);
+        return r;
+    }
+
+    @Test
+    public void breakStartsAfterEveryMinutesAndEndsAfterItsLength() {
+        ScreenTime.Rules r = withBreak();
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1770);
+        assertTrue(check(r, s, YT, t(1770)).allowed());
+        assertEquals(30_000, ScreenTime.untilBreakMs(r, s, ScreenTime.TV, t(1770)));
+        run(r, s, TV_ONLY, 1800, 1800);
+        ScreenTime.Decision d = check(r, s, YT, t(1800));
+        assertEquals(ScreenTime.Kind.BREAK, d.kind);
+        assertEquals(ScreenTime.TV, d.scope);
+        assertEquals(300_000, d.breakLeftMs);
+        // TV Town stays open to browse, its own playback (null) is refused, other apps too, chrome is not touched
+        assertTrue(check(r, s, ScreenTime.OWN, t(1800)).allowed());
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, null, t(1800)).kind);
+        assertEquals(ScreenTime.Kind.BREAK, ScreenTime.checkTv(r, s, t(1800)).kind);
+        assertTrue(check(r, s, "com.android.systemui", t(1800)).allowed());
+        // the TV is not counted as in use during the break
+        run(r, s, TV_ONLY, 1830, 2070);
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, YT, t(2070)).kind);
+        assertEquals(30_000, check(r, s, YT, t(2070)).breakLeftMs);
+        run(r, s, TV_ONLY, 2100, 2100);   // 5 minutes after it began
+        assertTrue(check(r, s, YT, t(2100)).allowed());
+        assertTrue(s.breaks.isEmpty());
+        assertEquals(30 * 60_000L, ScreenTime.untilBreakMs(r, s, ScreenTime.TV, t(2100)));   // a fresh count
+    }
+
+    @Test
+    public void aRestAsLongAsTheBreakResetsTheCount() {
+        ScreenTime.Rules r = withBreak();
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1200);                    // 20 minutes
+        run(r, s, Collections.<String>emptySet(), 1230, 1560);   // 5+ minutes off
+        run(r, s, TV_ONLY, 1590, 1590 + 1500);          // 25 more: 45 in all, but not in one go
+        assertTrue(check(r, s, YT, t(3090)).allowed());
+        // a shorter rest does not
+        ScreenTime.State s2 = new ScreenTime.State();
+        run(r, s2, TV_ONLY, 0, 1200);
+        run(r, s2, Collections.<String>emptySet(), 1230, 1400);   // under 5 minutes
+        run(r, s2, TV_ONLY, 1430, 2000);
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s2, YT, t(2000)).kind);
+    }
+
+    @Test
+    public void aSleepingTvCountsAsARest() {
+        ScreenTime.Rules r = withBreak();
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1200);
+        ScreenTime.tick(r, s, TV_ONLY, t(1800));   // 10 minutes with no tick at all: screen was off
+        assertEquals(30 * 60_000L, ScreenTime.untilBreakMs(r, s, ScreenTime.TV, t(1800)));
+        assertTrue(check(r, s, YT, t(1800)).allowed());
+    }
+
+    @Test
+    public void aBreakBeatsAGrantButAGrantStillOpensAfterwards() {
+        ScreenTime.Rules r = withBreak();
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1800);
+        s.grants.put(ScreenTime.TV, ScreenTime.newGrant(ScreenTime.TV, 60, t(1800)));
+        s.grants.put(YT, ScreenTime.newGrant(YT, 60, t(1800)));
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, YT, t(1810)).kind);
+        assertEquals(ScreenTime.Kind.BREAK, ScreenTime.checkTv(r, s, t(1810)).kind);
+        assertTrue(check(r, s, YT, t(2200)).allowed());   // the break is over, the grant runs on
+        // ending it early with the code
+        ScreenTime.State s2 = new ScreenTime.State();
+        run(r, s2, TV_ONLY, 0, 1800);
+        ScreenTime.endBreak(s2, ScreenTime.TV);
+        assertTrue(check(r, s2, YT, t(1810)).allowed());
+        assertEquals(30 * 60_000L, ScreenTime.untilBreakMs(r, s2, ScreenTime.TV, t(1810)));
+    }
+
+    @Test
+    public void anAppBreakCountsOnlyWhileThatAppIsInFront() {
+        ScreenTime.Rules r = rules();
+        ScreenTime.AppRule a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+        a.windows.add(new ScreenTime.Window(WEEKDAYS, 15 * 60, 18 * 60));
+        a.brk = new ScreenTime.Break(10, 2);
+        r.apps.put(YT, a);
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, set(ScreenTime.TV, ST), 0, 900);   // another app for 15 minutes: no break for YT
+        assertTrue(check(r, s, YT, t(900)).allowed());
+        run(r, s, set(ScreenTime.TV, YT), 930, 1560);
+        ScreenTime.Decision d = check(r, s, YT, t(1560));
+        assertEquals(ScreenTime.Kind.BREAK, d.kind);
+        assertEquals(YT, d.scope);
+        assertTrue(check(r, s, ST, t(1560)).allowed());   // other apps and the TV go on
+        assertTrue(check(r, s, ScreenTime.OWN, t(1560)).allowed());
+        assertTrue(check(r, s, null, t(1560)).allowed());
+        // not in "own schedule" mode the app's break is not used
+        a.mode = ScreenTime.FREE;
+        assertTrue(check(r, s, YT, t(1560)).allowed());
+        assertNull(r.breakOf(YT));
+    }
+
+    @Test
+    public void aTvBreakCoversEveryApp() {
+        ScreenTime.Rules r = withBreak();
+        r.apps.put(YT, new ScreenTime.AppRule(ScreenTime.FREE));
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, set(ScreenTime.TV, YT), 0, 1800);
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, YT, t(1800)).kind);   // even an always-free app
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, ST, t(1800)).kind);
+    }
+
+    @Test
+    public void dailyLimitNeedsTheCodeWithItsReason() {
+        ScreenTime.Rules r = rules();
+        r.tvDailyMin = 60;
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 3570);
+        assertTrue(check(r, s, YT, t(3570)).allowed());
+        assertEquals(30_000, ScreenTime.soon(r, s, YT, t(3570)).untilLimitMs);
+        run(r, s, TV_ONLY, 3600, 3600);
+        ScreenTime.Decision d = check(r, s, YT, t(3600));   // 17:00, inside the free window
+        assertTrue(d.needsCode());
+        assertTrue(d.isLimit());
+        assertEquals(ScreenTime.TV, d.scope);
+        assertTrue(ScreenTime.checkTv(r, s, t(3600)).isLimit());
+        assertTrue(check(r, s, ScreenTime.OWN, t(3600)).allowed());
+        // a code for minutes (the parent's decision) overrides it, for the TV or for the app
+        s.grants.put(ScreenTime.TV, ScreenTime.newGrant(ScreenTime.TV, 30, t(3600)));
+        assertTrue(check(r, s, YT, t(3601)).allowed());
+        assertTrue(ScreenTime.checkTv(r, s, t(3601)).allowed());
+        s.grants.clear();
+        s.grants.put(YT, ScreenTime.newGrant(YT, 30, t(3600)));
+        assertTrue(check(r, s, YT, t(3601)).allowed());
+        assertEquals(-1, ScreenTime.soon(r, s, YT, t(3601)).untilLimitMs);   // no warnings while a grant lifts it
+        // a window that is closed is still "window", not "limit"
+        s.grants.clear();
+        assertFalse(check(r, s, YT, new ScreenTime.Now(LocalDateTime.of(2026, 12, 14, 12, 0), 5_000_000L, 1_800_000_000_000L + 4_000_000L)).isLimit());
+    }
+
+    @Test
+    public void dailyUseStartsAgainAtMidnight() {
+        ScreenTime.Rules r = rules();
+        r.whenNoWindows = ScreenTime.FREE;
+        r.tvWindows.clear();
+        r.tvDailyMin = 30;
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1800);
+        assertTrue(check(r, s, YT, t(1800)).isLimit());
+        // just before midnight still used up; the day after, nothing counted, even before a tick has noticed
+        long toMidnight = java.time.Duration.between(MON_16, LocalDateTime.of(2026, 12, 15, 0, 0)).getSeconds();
+        assertTrue(check(r, s, YT, t(toMidnight - 1)).isLimit());
+        assertTrue(check(r, s, YT, t(toMidnight)).allowed());
+        ScreenTime.tick(r, s, TV_ONLY, t(toMidnight));   // (the TV slept before: this one only starts the count)
+        ScreenTime.tick(r, s, TV_ONLY, t(toMidnight + 30));
+        assertEquals(30_000, ScreenTime.todayMs(s, ScreenTime.TV, t(toMidnight + 30)));   // only what ran since midnight
+        assertTrue(check(r, s, YT, t(toMidnight + 60)).allowed());
+    }
+
+    @Test
+    public void anAppsOwnDailyLimitAndOwnWindows() {
+        ScreenTime.Rules r = rules();
+        ScreenTime.AppRule a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+        a.windows.add(new ScreenTime.Window(WEEKDAYS, 15 * 60, 18 * 60));   // wider than the TV's windows
+        a.dailyMin = 30;
+        r.apps.put(YT, a);
+        ScreenTime.State s = new ScreenTime.State();
+        // its own windows, not the TV's: 15:30 is outside the TV's windows but inside the app's
+        assertTrue(check(r, s, YT, t(-1800)).allowed());
+        assertFalse(check(r, s, ST, t(-1800)).allowed());
+        assertFalse(check(r, s, YT, t(-3600 * 2)).allowed());   // 14:00: outside its window
+        run(r, s, set(ScreenTime.TV, YT), 0, 1800);
+        ScreenTime.Decision d = check(r, s, YT, t(1800));
+        assertTrue(d.isLimit());
+        assertEquals(YT, d.scope);
+        assertTrue(check(r, s, ST, t(1800)).allowed());   // the other apps use no limit but the TV's
+        assertEquals(30 * 60_000L, ScreenTime.todayMs(s, YT, t(1800)));
+        assertEquals(30 * 60_000L, ScreenTime.todayMs(s, ScreenTime.TV, t(1800)));
+        // without own schedule mode the limit is not used
+        a.mode = ScreenTime.INHERIT;
+        assertTrue(check(r, s, YT, t(1800)).allowed());
+        assertNull(r.limitOf(YT));
+    }
+
+    @Test
+    public void usageStateRoundTripsAndKeepsBreaksAcrossARestart() {
+        ScreenTime.Rules r = withBreak();
+        r.tvDailyMin = 120;
+        ScreenTime.AppRule a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+        a.windows.add(new ScreenTime.Window(WEEKDAYS, 15 * 60, 18 * 60));
+        a.dailyMin = 45;
+        a.brk = new ScreenTime.Break(20, 3);
+        r.apps.put(YT, a);
+        ScreenTime.Rules back = ScreenTime.rulesFrom(ScreenTime.toJson(r).toString());
+        assertEquals(Integer.valueOf(45), back.apps.get(YT).dailyMin);
+        assertEquals(20, back.apps.get(YT).brk.everyMin);
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, TV_ONLY, 0, 1800);
+        run(r, s, TV_ONLY, 1830, 1860);
+        ScreenTime.State s2 = ScreenTime.stateFrom(ScreenTime.toJson(s).toString());
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s2, YT, t(1860)).kind);
+        assertEquals(s.today.get(ScreenTime.TV), s2.today.get(ScreenTime.TV));
+        assertEquals(s.day, s2.day);
+        // the clock restarted (uptime back to near 0): the wall clock says how much of the break is left
+        ScreenTime.Now rebooted = new ScreenTime.Now(MON_16.plusSeconds(1900), 20_000L, 1_800_000_000_000L + 1_900_000L);
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s2, YT, rebooted).kind);
+        ScreenTime.Now later = new ScreenTime.Now(MON_16.plusSeconds(2200), 320_000L, 1_800_000_000_000L + 2_200_000L);
+        assertTrue(check(r, s2, YT, later).allowed());
+    }
+
+    @Test
+    public void backupDropsTheCodeAndKeepsThisTvsOwn() throws Exception {
+        ScreenTime.Rules r = rules();
+        r.codeHash = "H";
+        r.salt = "S";
+        r.recoveryHash = "R";
+        org.json.JSONObject o = ScreenTime.toJson(r);
+        o.put("parentPhone", new org.json.JSONObject().put("askTopic", "secret"));
+        o.put("parentPhoneAsked", 3);
+        org.json.JSONObject saved = new org.json.JSONObject(ScreenTime.forBackup(o.toString()));
+        assertFalse(saved.has("codeHash"));
+        assertFalse(saved.has("salt"));
+        assertFalse(saved.has("recoveryHash"));
+        assertFalse(saved.has("parentPhone"));
+        assertFalse(saved.has("parentPhoneAsked"));
+        assertEquals(3, saved.getJSONObject("tv").getJSONArray("windows").length());
+        // restoring on a TV that has its own code: the windows come, the code and the pairing stay
+        org.json.JSONObject mine = new org.json.JSONObject().put("codeHash", "MINE").put("salt", "MS").put("recoveryHash", "MR")
+                .put("parentPhone", new org.json.JSONObject().put("askTopic", "mine")).put("enabled", false);
+        org.json.JSONObject back = new org.json.JSONObject(ScreenTime.fromBackup(saved.toString(), mine.toString()));
+        assertEquals("MINE", back.getString("codeHash"));
+        assertEquals("MS", back.getString("salt"));
+        assertEquals("MR", back.getString("recoveryHash"));
+        assertEquals("mine", back.getJSONObject("parentPhone").getString("askTopic"));
+        assertTrue(back.getBoolean("enabled"));
+        assertEquals(3, back.getJSONObject("tv").getJSONArray("windows").length());
+        // a TV without a code must not come up locked with nothing to open it
+        org.json.JSONObject fresh = new org.json.JSONObject(ScreenTime.fromBackup(saved.toString(), ""));
+        assertFalse(fresh.getBoolean("enabled"));
+        assertFalse(fresh.has("codeHash"));
     }
 }

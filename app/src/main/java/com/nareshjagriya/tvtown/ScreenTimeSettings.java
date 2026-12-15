@@ -71,10 +71,65 @@ final class ScreenTimeSettings {
                 for (ScreenTime.AppRule a : r.apps.values()) if (!ScreenTime.INHERIT.equals(a.mode)) n++;
                 return n == 0 ? L10n.t("None") : n + L10n.t(" apps");
             }
+            case "st:tvbe":
+                return everyName(r.tvBreak);
+            case "st:tvbl":
+                return lengthName(r.tvBreak);
+            case "st:tvlim":
+                return limitName(r.tvDailyMin);
             default:
                 if (tag.startsWith("st:app:")) return modeName(r.app(tag.substring(7)).mode);
+                if (tag.startsWith("st:abe:")) return everyName(r.app(tag.substring(7)).brk);
+                if (tag.startsWith("st:abl:")) return lengthName(r.app(tag.substring(7)).brk);
+                if (tag.startsWith("st:alim:")) return limitName(r.app(tag.substring(8)).dailyMin);
                 return null;
         }
+    }
+
+    /** Choices for a break ("every N minutes of use, rest for M") and for the day's limit; 0 = off. */
+    private static final int[] EVERY = {0, 30, 45, 55, 60, 90}, LENGTH = {5, 10, 15};
+    private static final int[] LIMITS = {0, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360};
+
+    private static String minutesName(int m) {
+        if (m < 60) return String.format(L10n.t("%d min"), m);
+        return m % 60 == 0 ? String.format(L10n.t("%d h"), m / 60) : String.format(L10n.t("%d h %d min"), m / 60, m % 60);
+    }
+
+    private String everyName(@Nullable ScreenTime.Break b) {
+        return b == null ? ctx.getString(R.string.off) : String.format(L10n.t("Every %s"), minutesName(b.everyMin));
+    }
+
+    private static String lengthName(@Nullable ScreenTime.Break b) {
+        return b == null ? "-" : minutesName(b.lengthMin);
+    }
+
+    private String limitName(@Nullable Integer m) {
+        return m == null || m <= 0 ? ctx.getString(R.string.off) : minutesName(m);
+    }
+
+    /** The next (or, with dir -1, previous) of the choices after {@code now}; the first when {@code now} is not one of them. */
+    private static int step(int[] opts, int now, int dir) {
+        int at = 0;
+        for (int i = 0; i < opts.length; i++) if (opts[i] == now) at = i;
+        return opts[Math.floorMod(at + (dir == 0 ? 1 : dir), opts.length)];
+    }
+
+    /** Switches a break on/off or changes how often it comes; {@code b} is the current one. Keeps the length. */
+    @Nullable
+    private static ScreenTime.Break everyChanged(@Nullable ScreenTime.Break b, int dir) {
+        int every = step(EVERY, b == null ? 0 : b.everyMin, dir);
+        return every == 0 ? null : new ScreenTime.Break(every, b == null ? LENGTH[0] : b.lengthMin);
+    }
+
+    @Nullable
+    private static ScreenTime.Break lengthChanged(@Nullable ScreenTime.Break b, int dir) {
+        return b == null ? null : new ScreenTime.Break(b.everyMin, step(LENGTH, b.lengthMin, dir));
+    }
+
+    @Nullable
+    private static Integer limitChanged(@Nullable Integer m, int dir) {
+        int next = step(LIMITS, m == null ? 0 : m, dir);
+        return next == 0 ? null : next;
     }
 
     private static String modeName(String mode) {
@@ -107,21 +162,44 @@ final class ScreenTimeSettings {
                 r.whenNoWindows = ScreenTime.FREE.equals(r.whenNoWindows) ? ScreenTime.LOCKED : ScreenTime.FREE;
                 ScreenTime.save(ctx, r);
                 return;
+            case "st:tvbe":
+                r.tvBreak = everyChanged(r.tvBreak, dir);
+                ScreenTime.save(ctx, r);
+                return;
+            case "st:tvbl":
+                r.tvBreak = lengthChanged(r.tvBreak, dir);
+                ScreenTime.save(ctx, r);
+                return;
+            case "st:tvlim":
+                r.tvDailyMin = limitChanged(r.tvDailyMin, dir);
+                ScreenTime.save(ctx, r);
+                return;
             default:
                 if (tag.startsWith("st:app:")) cycleApp(r, tag.substring(7), dir);
+                else if (tag.startsWith("st:abe:")) editApp(r, tag.substring(7), a -> a.brk = everyChanged(a.brk, dir));
+                else if (tag.startsWith("st:abl:")) editApp(r, tag.substring(7), a -> a.brk = lengthChanged(a.brk, dir));
+                else if (tag.startsWith("st:alim:")) editApp(r, tag.substring(8), a -> a.dailyMin = limitChanged(a.dailyMin, dir));
         }
+    }
+
+    private void editApp(ScreenTime.Rules r, String pkg, java.util.function.Consumer<ScreenTime.AppRule> what) {
+        ScreenTime.AppRule a = r.apps.get(pkg);
+        if (a == null) a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+        what.accept(a);
+        r.apps.put(pkg, a);
+        ScreenTime.save(ctx, r);
     }
 
     /** Like the whole TV, always free, always the code: the next one in the chosen direction. */
     private void cycleApp(ScreenTime.Rules r, String pkg, int dir) {
-        String[] modes = {ScreenTime.INHERIT, ScreenTime.FREE, ScreenTime.CODE};
+        String[] modes = {ScreenTime.INHERIT, ScreenTime.FREE, ScreenTime.CODE, ScreenTime.SCHEDULE};
         ScreenTime.AppRule a = r.apps.get(pkg);
         int at = 0;
         if (a != null) for (int i = 0; i < modes.length; i++) if (modes[i].equals(a.mode)) at = i;
         String next = modes[Math.floorMod(at + (dir == 0 ? 1 : dir), modes.length)];
         if (a == null) a = new ScreenTime.AppRule(next);
-        a.mode = next;   // its own schedule (a later phase) is kept in the rule
-        if (ScreenTime.INHERIT.equals(next) && a.windows.isEmpty() && a.brk == null) r.apps.remove(pkg);
+        a.mode = next;   // its own schedule, break and limit stay in the rule (only used in SCHEDULE mode), so cycling past it loses nothing
+        if (ScreenTime.INHERIT.equals(next) && a.windows.isEmpty() && a.brk == null && a.dailyMin == null) r.apps.remove(pkg);
         else r.apps.put(pkg, a);
         ScreenTime.save(ctx, r);
     }
@@ -130,7 +208,9 @@ final class ScreenTimeSettings {
     void activate(GlassSheet s, GlassSheet.Row row) {
         String tag = String.valueOf(row.tag);
         if (row.kind == GlassSheet.VALUE) {
-            change(s, tag, 0);
+            // OK on an app with its own schedule opens that schedule; on the others it changes the choice
+            if (tag.startsWith("st:app:") && ScreenTime.SCHEDULE.equals(ScreenTime.rules(ctx).app(tag.substring(7)).mode)) openApp(tag.substring(7), s, 0);
+            else change(s, tag, 0);
             return;
         }
         switch (tag) {
@@ -165,7 +245,11 @@ final class ScreenTimeSettings {
                 ScreenLock.showRecovery(activity(), () -> s.say(L10n.t("New recovery code made. The old one no longer works")));
                 return;
             default:
-                if (tag.startsWith("st:win:")) editWindow(s, tag.substring(7));
+                if (tag.startsWith("st:win:")) editWindow(s, "", tag.substring(7));
+                else if (tag.startsWith("st:aw:")) {
+                    int cut = tag.lastIndexOf(':');
+                    editWindow(s, tag.substring(6, cut), tag.substring(cut + 1));
+                }
         }
     }
 
@@ -213,6 +297,7 @@ final class ScreenTimeSettings {
         GlassSheet s = sheet("Screen time", WheelArt.Glyph.KEY, "screentime", from);
         s.add(GlassSheet.VALUE, L10n.t("Lock on"), icon(WheelArt.Glyph.KEY), "st:on");
         if (!HomeKeyService.enabled(ctx)) s.add(GlassSheet.NOTE, L10n.t("The home helper is off, so only TV Town is guarded."), null, null);
+        addToday(s);
         s.add(GlassSheet.ACTION, L10n.t("Home helper (guards other apps)"), icon(WheelArt.Glyph.TV), "st:helper");
         s.add(GlassSheet.ACTION, L10n.t("Whole TV: free windows"), icon(WheelArt.Glyph.TV), "st:tv");
         more(s);
@@ -221,6 +306,22 @@ final class ScreenTimeSettings {
         s.add(GlassSheet.ACTION, L10n.t("Security"), icon(WheelArt.Glyph.KEY), "st:sec");
         more(s);
         host.present(s);
+    }
+
+    /** "Today: TV 1 h 25 min" and the apps used most, from the counting the helper does on its tick. */
+    private void addToday(GlassSheet s) {
+        long tv = 0;
+        int shown = 0;
+        List<String> lines = new ArrayList<>();
+        for (java.util.Map.Entry<String, Long> e : ScreenTime.usageToday(ctx)) {
+            if (ScreenTime.TV.equals(e.getKey())) tv = e.getValue();
+            else if (shown < 3) {
+                shown++;
+                lines.add(ScreenLock.appLabel(ctx, e.getKey()) + ": " + minutesName((int) Math.max(1, e.getValue() / 60_000L)));
+            }
+        }
+        s.add(GlassSheet.NOTE, String.format(L10n.t("Today: TV %s"), minutesName((int) (tv / 60_000L))), null, null);
+        for (String l : lines) s.add(GlassSheet.NOTE, l, null, null);
     }
 
     /** The TV's free windows: one row each (OK edits), then a new one, and what happens when there are none. */
@@ -234,6 +335,9 @@ final class ScreenTimeSettings {
         }
         s.add(GlassSheet.ACTION, L10n.t("Add a free window"), icon(WheelArt.Glyph.PLAY), "st:win:new");
         s.add(GlassSheet.VALUE, L10n.t("When there are no windows"), icon(WheelArt.Glyph.SLIDERS), "st:when");
+        s.add(GlassSheet.VALUE, L10n.t("Break"), icon(WheelArt.Glyph.SLIDERS), "st:tvbe");
+        s.add(GlassSheet.VALUE, L10n.t("Break length"), icon(WheelArt.Glyph.SLIDERS), "st:tvbl");
+        s.add(GlassSheet.VALUE, L10n.t("Daily limit"), icon(WheelArt.Glyph.SLIDERS), "st:tvlim");
         host.present(s);
         if (select > 0 && select < s.rows.size()) {
             s.sel = select;
@@ -245,6 +349,7 @@ final class ScreenTimeSettings {
     private void openApps(GlassSheet from) {
         GlassSheet s = sheet("Apps", WheelArt.Glyph.GRID, "stapps", from);
         s.add(GlassSheet.NOTE, L10n.t("Left and right change how an app follows the lock."), null, null);
+        s.add(GlassSheet.NOTE, L10n.t("OK on \"Own schedule\" edits its windows, break and limit."), null, null);
         List<Apps.App> list = new ArrayList<>(host.apps());
         java.util.Collections.sort(list, (a, b) -> a.label.compareToIgnoreCase(b.label));
         for (Apps.App a : list) {
@@ -263,26 +368,64 @@ final class ScreenTimeSettings {
         host.present(s);
     }
 
-    private void editWindow(GlassSheet from, String which) {
+    /** One app's own schedule: its windows, its break and its daily limit (they count only while the app is on "Own schedule"). */
+    private void openApp(String pkg, GlassSheet from, int select) {
+        ScreenTime.AppRule a = ScreenTime.rules(ctx).app(pkg);
+        GlassSheet s = sheet(ScreenLock.appLabel(ctx, pkg), WheelArt.Glyph.GRID, "stapp", from);
+        s.add(GlassSheet.NOTE, L10n.t("The app needs no code inside a free window."), null, null);
+        for (int i = 0; i < a.windows.size(); i++) {
+            s.add(GlassSheet.ACTION, WindowEditor.label(a.windows.get(i)), icon(WheelArt.Glyph.PENCIL), "st:aw:" + pkg + ":" + i);
+            more(s);
+        }
+        s.add(GlassSheet.ACTION, L10n.t("Add a free window"), icon(WheelArt.Glyph.PLAY), "st:aw:" + pkg + ":new");
+        s.add(GlassSheet.VALUE, L10n.t("Break"), icon(WheelArt.Glyph.SLIDERS), "st:abe:" + pkg);
+        s.add(GlassSheet.VALUE, L10n.t("Break length"), icon(WheelArt.Glyph.SLIDERS), "st:abl:" + pkg);
+        s.add(GlassSheet.VALUE, L10n.t("Daily limit"), icon(WheelArt.Glyph.SLIDERS), "st:alim:" + pkg);
+        host.present(s);
+        if (select > 0 && select < s.rows.size()) {
+            s.sel = select;
+            s.scroll = Math.max(0, select - s.visible + 1);
+        }
+    }
+
+    /** The windows being edited: the TV's ({@code pkg} empty) or one app's. */
+    private static List<ScreenTime.Window> windowsOf(ScreenTime.Rules r, String pkg) {
+        if (pkg.isEmpty()) return r.tvWindows;
+        ScreenTime.AppRule a = r.apps.get(pkg);
+        if (a == null) {
+            a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+            r.apps.put(pkg, a);
+        }
+        return a.windows;
+    }
+
+    private void reopen(GlassSheet from, String pkg, int select) {
+        if (pkg.isEmpty()) openTv(from.parent, select);
+        else openApp(pkg, from.parent, select);
+    }
+
+    private void editWindow(GlassSheet from, String pkg, String which) {
         ScreenTime.Rules r = ScreenTime.rules(ctx);
         int at = "new".equals(which) ? -1 : parse(which);
-        if (at >= r.tvWindows.size()) return;
-        ScreenLock.editWindow(activity(), at < 0 ? null : r.tvWindows.get(at), new WindowEditor.Host() {
+        if (at >= windowsOf(r, pkg).size()) return;
+        ScreenLock.editWindow(activity(), at < 0 ? null : windowsOf(r, pkg).get(at), new WindowEditor.Host() {
             @Override
             public void onSave(ScreenTime.Window w) {
                 ScreenTime.Rules r2 = ScreenTime.rules(ctx);
-                if (at < 0) r2.tvWindows.add(w);
-                else if (at < r2.tvWindows.size()) r2.tvWindows.set(at, w);
+                List<ScreenTime.Window> l = windowsOf(r2, pkg);
+                if (at < 0) l.add(w);
+                else if (at < l.size()) l.set(at, w);
                 ScreenTime.save(ctx, r2);
-                openTv(from.parent, at < 0 ? r2.tvWindows.size() : at + 1);
+                reopen(from, pkg, at < 0 ? l.size() : at + 1);
             }
 
             @Override
             public void onDelete() {
                 ScreenTime.Rules r2 = ScreenTime.rules(ctx);
-                if (at >= 0 && at < r2.tvWindows.size()) r2.tvWindows.remove(at);
+                List<ScreenTime.Window> l = windowsOf(r2, pkg);
+                if (at >= 0 && at < l.size()) l.remove(at);
                 ScreenTime.save(ctx, r2);
-                openTv(from.parent, 0);
+                reopen(from, pkg, 0);
             }
 
             @Override

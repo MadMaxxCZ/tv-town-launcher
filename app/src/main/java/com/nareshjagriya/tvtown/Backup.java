@@ -40,7 +40,7 @@ final class Backup {
     private static final String APP = "TV Town";
 
     /** The settings files kept; the rest are caches TV Town fills again by itself. */
-    static final String[] FILES = {"home", "features", "topics", "cleanup", "watched", "keys", "kodi", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search"};
+    static final String[] FILES = {"home", "features", "topics", "cleanup", "watched", "keys", "kodi", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search", "screentime"};
 
     /** Not carried to another TV: what belongs to this TV or this copy of TV Town. */
     private static final Set<String> SKIP = new HashSet<>(java.util.Arrays.asList("update_checked", "update_announced"));
@@ -55,7 +55,9 @@ final class Backup {
             JSONObject f = new JSONObject();
             for (Map.Entry<String, ?> e : ctx.getSharedPreferences(name, Context.MODE_PRIVATE).getAll().entrySet()) {
                 if (SKIP.contains(e.getKey())) continue;
-                JSONObject v = value(e.getValue());
+                if (name.equals("screentime") && e.getKey().startsWith("parentPhone")) continue;   // pairing stays on this TV
+                JSONObject v = value(name.equals("screentime") && e.getKey().equals("rules") && e.getValue() instanceof String
+                        ? ScreenTime.forBackup((String) e.getValue()) : e.getValue());
                 if (v != null) f.put(e.getKey(), v);
             }
             files.put(name, f);
@@ -88,11 +90,19 @@ final class Backup {
         for (String name : FILES) {
             JSONObject f = files.optJSONObject(name);
             if (f == null) continue;
-            SharedPreferences.Editor ed = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit();
+            SharedPreferences prefs = ctx.getSharedPreferences(name, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = prefs.edit();
             for (Iterator<String> it = f.keys(); it.hasNext(); ) {
                 String key = it.next();
                 JSONObject v = f.optJSONObject(key);
                 if (v == null || SKIP.contains(key)) continue;
+                if (name.equals("screentime") && key.startsWith("parentPhone")) continue;
+                if (name.equals("screentime") && key.equals("rules") && "s".equals(v.optString("t"))) {
+                    // the code is not in the backup: keep this TV's own
+                    ed.putString(key, ScreenTime.fromBackup(v.optString("v"), prefs.getString(key, "")));
+                    n++;
+                    continue;
+                }
                 switch (v.optString("t")) {
                     case "s": ed.putString(key, v.optString("v")); break;
                     case "b": ed.putBoolean(key, v.optBoolean("v")); break;
@@ -111,6 +121,7 @@ final class Backup {
                 n++;
             }
             ed.commit();   // written before TV Town restarts
+            if (name.equals("screentime")) ScreenTime.reload();
         }
         return n;
     }
