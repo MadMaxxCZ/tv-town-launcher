@@ -255,7 +255,7 @@ Set when the TV is free, for example weekdays 7:00–9:00 and weekends 8:00–19
 
 ### A code nobody can read off the screen
 
-The code is 4–8 presses of the remote's arrows, confirmed with OK. Every press shows the same dot, so children watching the screen can't learn it. After the code, choose 15, 30, 60 or 120 minutes, your own number or until the end of the day, for this app or the whole TV. If the code is forgotten, the parent's phone (ntfy) can allow a new one with one tap.
+The code is 4–8 presses of the remote's arrows, confirmed with OK. Every press shows the same dot, so children watching the screen can't learn it. The lock screen has three plain steps: choose for how long (15 minutes, 30, 1 hour, 2 hours, your own number or until the end of the day, for this app or the whole TV), choose how to unlock (the code, or ask a parent), then do it. If the code is forgotten, the parent's phone (ntfy) can allow a new one with one tap.
 
 ### Breaks and a daily limit
 

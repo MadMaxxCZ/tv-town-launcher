@@ -11,7 +11,8 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 /**
- * The lock screen's card: the code from the remote's arrows, then how long to unlock for. One view, hosted both in the
+ * The lock screen's card, in three plain steps: pick how long, choose how to unlock (the code from the remote's arrows,
+ * or ask a parent's phone), then do it. One view, hosted both in the
  * home helper's overlay window (which only gets keys through its onKeyEvent, so the host calls {@link #onKey}) and in
  * TV Town's own screens (which get keys through normal focus: {@link #dispatchKeyEvent} hands them to onKey as well).
  * It never depends on view focus or on touch.
@@ -41,7 +42,8 @@ final class UnlockPanel extends View {
         void onCancel();
     }
 
-    private static final int CODE = 0, MINUTES = 1, CUSTOM = 2, ASK = 3, WAIT = 4, BREAK = 5;   // ASK, WAIT: asking a parent's phone
+    // PICK: how long. HOW: code or ask a parent (only when asking is on). CODE: the arrows. WAIT: a parent's phone has the request.
+    private static final int CODE = 0, PICK = 1, CUSTOM = 2, HOW = 3, WAIT = 4, BREAK = 5;
     private static final int[] PRESETS = {15, 30, 60, 120};
     // the chips: the presets, then these two
     private static final int CUSTOM_CHIP = PRESETS.length, DAY_CHIP = PRESETS.length + 1, CHIPS = PRESETS.length + 2;
@@ -66,15 +68,17 @@ final class UnlockPanel extends View {
     private boolean breakOverSent;
     private static final String[] TIPS = {"Stretch your legs", "Have a glass of water", "Look out of the window"};
 
-    private int step = CODE;
-    private int row = 1, chip;   // MINUTES: which row (0 = app/TV choice, 1 = the chips, 2 = Settings) and chip
+    private int step = PICK;
+    private int row = 1, chip;   // PICK: which row (0 = app/TV choice, 1 = the chips, 2 = Settings) and chip
     private int custom = 30;
+    private int chosen = 30;     // the minutes picked (END_OF_DAY: until midnight)
+    private int how;             // HOW: 0 = the code, 1 = ask a parent
     private long shakeAt;
-    // Ask a parent: on only when the host gave a scope. OK on an empty code opens it (the arrows are all the code's).
+    // Ask a parent: on only when the host gave a scope; it is the second choice of the HOW step.
     @Nullable
     private String askScope, askLabel;
-    private int askChip = 1, askToken;
-    private String notice = "";   // how the last request ended, shown on the code step until a key is pressed
+    private int askToken;
+    private String notice = "";   // how the last request ended, shown on the HOW step until a key is pressed
 
     UnlockPanel(Context c, Host host) {
         super(c);
@@ -110,6 +114,12 @@ final class UnlockPanel extends View {
     /** True: a right code calls {@link Host#onCodeOk} at once, without the minutes step (entering the TV's settings). */
     void setCodeOnly(boolean codeOnly) {
         this.codeOnly = codeOnly;
+        if (step == PICK || step == CODE) step = firstStep();
+    }
+
+    /** Where the card starts: the break's countdown, the plain code (settings), or the choice of how long. */
+    private int firstStep() {
+        return breakLeft != null ? BREAK : codeOnly ? CODE : PICK;
     }
 
     /** Shows "Only this app / Whole TV" on the minutes step, starting on {@code wholeTv}. Hidden, onUnlocked gets {@code wholeTv}. */
@@ -127,7 +137,7 @@ final class UnlockPanel extends View {
         breakLeft = left;
         breakOverSent = false;
         code.setLength(0);
-        step = left != null ? BREAK : CODE;
+        step = firstStep();
         invalidate();
     }
 
@@ -137,7 +147,7 @@ final class UnlockPanel extends View {
     }
 
     /**
-     * Offers "Ask a parent" (OK on an empty code): the answer unlocks {@code scope} (a package or ScreenTime.TV). Call only
+     * Offers "Ask a parent" next to the code: the answer unlocks {@code scope} (a package or ScreenTime.TV). Call only
      * when {@link ParentPhone#ready} and the scope is not the TV's settings; null turns it off. {@code label} is the app's name.
      */
     void setParentAsk(@Nullable String scope, @Nullable String label) {
@@ -162,11 +172,13 @@ final class UnlockPanel extends View {
         stopAsking();
         notice = "";
         code.setLength(0);
-        step = breakLeft != null ? BREAK : CODE;
+        step = firstStep();
         breakOverSent = false;
         row = 1;
         chip = 0;
         custom = 30;
+        chosen = 30;
+        how = 0;
         shakeAt = 0;
         invalidate();
     }
@@ -182,7 +194,7 @@ final class UnlockPanel extends View {
         if (step == WAIT) {   // the lock went away: stop polling
             askToken++;
             ParentPhone.cancel();
-            step = CODE;
+            step = HOW;
         }
     }
 
@@ -208,12 +220,12 @@ final class UnlockPanel extends View {
         boolean back = kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_ESCAPE;
         if (step == BREAK) breakKey(ok, back);
         else if (step == CODE) codeKey(kc, arrow, ok, back);
-        else if (step == MINUTES) minutesKey(kc, ok, back);
-        else if (step == ASK) askKey(kc, ok, back);
+        else if (step == PICK) pickKey(kc, ok, back);
+        else if (step == HOW) howKey(kc, ok, back);
         else if (step == WAIT) {
             if (back) {   // Back gives up waiting
                 stopAsking();
-                step = CODE;
+                step = HOW;
             }
         } else customKey(kc, ok, back);
         invalidate();
@@ -229,11 +241,10 @@ final class UnlockPanel extends View {
         boolean waiting = ScreenTime.coolDownLeftMs(getContext()) > 0;
         if (back) {
             if (code.length() > 0) code.setLength(0);
-            else if (breakLeft != null) step = BREAK;
-            else host.onCancel();
-        } else if (ok && code.length() == 0 && askScope != null) {   // also while waiting: the parent's phone is the way round it
-            step = ASK;
-            askChip = 1;
+            else if (codeOnly) {
+                if (breakLeft != null) step = BREAK;
+                else host.onCancel();
+            } else step = askScope != null ? HOW : PICK;   // back to the choice, where the parent's phone waits
         } else if (waiting) {
             return;   // no code counts while waiting
         } else if (arrow) {
@@ -248,14 +259,20 @@ final class UnlockPanel extends View {
             } else if (codeOnly) {
                 host.onCodeOk();
             } else {
-                step = MINUTES;
-                row = 1;
-                chip = 0;
+                host.onUnlocked(chosen, wholeTv);
             }
         }
     }
 
-    private void minutesKey(int kc, boolean ok, boolean back) {
+    /** The minutes are chosen: on to how to unlock, or straight to the code when there is no parent's phone to ask. */
+    private void picked(int minutes) {
+        chosen = minutes;
+        code.setLength(0);
+        how = 0;
+        step = askScope != null ? HOW : CODE;
+    }
+
+    private void pickKey(int kc, boolean ok, boolean back) {
         if (back) {
             host.onCancel();
             return;
@@ -272,21 +289,29 @@ final class UnlockPanel extends View {
             else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) chip = Math.min(CHIPS - 1, chip + 1);
             else if (ok) {
                 if (chip == CUSTOM_CHIP) step = CUSTOM;
-                else host.onUnlocked(chip == DAY_CHIP ? ScreenTime.END_OF_DAY : PRESETS[chip], wholeTv);
+                else picked(chip == DAY_CHIP ? ScreenTime.END_OF_DAY : PRESETS[chip]);
             }
         } else if (ok && settings != null) {
             settings.run();
         }
     }
 
-    private void askKey(int kc, boolean ok, boolean back) {
-        if (back) step = CODE;
-        else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) askChip = Math.max(0, askChip - 1);
-        else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) askChip = Math.min(PRESETS.length - 1, askChip + 1);
-        else if (ok && ParentPhone.nextAskInMs(getContext()) <= 0 && askScope != null) {
-            final int token = ++askToken, minutes = PRESETS[askChip];
+    /** The minutes asked of a parent: what was picked, but not "until midnight" (that is 2 hours). */
+    private int askMinutes() {
+        return chosen == ScreenTime.END_OF_DAY ? 120 : chosen;
+    }
+
+    private void howKey(int kc, boolean ok, boolean back) {
+        if (back) step = PICK;
+        else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) how = 0;
+        else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) how = askScope != null ? 1 : 0;
+        else if (ok && how == 0) {
+            code.setLength(0);
+            step = CODE;
+        } else if (ok && askScope != null && ParentPhone.nextAskInMs(getContext()) <= 0) {
+            final int token = ++askToken;
             step = WAIT;
-            ParentPhone.ask(getContext(), minutes, askScope, askLabel == null ? "" : askLabel, new ParentPhone.Callback() {
+            ParentPhone.ask(getContext(), askMinutes(), askScope, askLabel == null ? "" : askLabel, new ParentPhone.Callback() {
                 @Override
                 public void approved(int m) {
                     if (token == askToken) host.onParentApproved(m);
@@ -312,18 +337,18 @@ final class UnlockPanel extends View {
 
     private void ended(int token, String english) {
         if (token != askToken) return;
-        step = CODE;
+        step = HOW;
         notice = L10n.t(english);
         invalidate();
     }
 
     private void customKey(int kc, boolean ok, boolean back) {
-        if (back) step = MINUTES;
+        if (back) step = PICK;
         else if (kc == KeyEvent.KEYCODE_DPAD_UP) custom = Math.min(MAX_CUSTOM, custom + 5);
         else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) custom = Math.max(MIN_CUSTOM, custom - 5);
         else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) custom = Math.min(MAX_CUSTOM, custom + 1);
         else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) custom = Math.max(MIN_CUSTOM, custom - 1);
-        else if (ok) host.onUnlocked(custom, wholeTv);
+        else if (ok) picked(custom);
     }
 
     // ---- drawing ------------------------------------------------------------------------------------------------
@@ -357,7 +382,11 @@ final class UnlockPanel extends View {
     }
 
     private String minutesLabel(int m) {
-        return String.format(L10n.t("%d min"), m);
+        return m % 60 == 0 ? String.format(L10n.t("%d h"), m / 60) : String.format(L10n.t("%d min"), m);
+    }
+
+    private String chosenLabel() {
+        return String.format(L10n.t("Unlock: %s"), chosen == ScreenTime.END_OF_DAY ? L10n.t("until the end of the day") : minutesLabel(chosen));
     }
 
     @Override
@@ -371,8 +400,8 @@ final class UnlockPanel extends View {
         float cx = card.centerX();
         if (step == BREAK) drawBreak(c, card, cx);
         else if (step == CODE) drawCode(c, card, cx);
-        else if (step == MINUTES) drawMinutes(c, card, cx);
-        else if (step == ASK) drawAsk(c, card, cx);
+        else if (step == PICK) drawPick(c, card, cx);
+        else if (step == HOW) drawHow(c, card, cx);
         else if (step == WAIT) drawWait(c, card, cx);
         else drawCustom(c, card, cx);
     }
@@ -394,8 +423,9 @@ final class UnlockPanel extends View {
     }
 
     private void drawCode(Canvas c, RectF card, float cx) {
-        c.drawText(fit(title, head, card.width() - 100 * k), cx, card.top + 110 * k, head);
-        if (!subtitle.isEmpty()) c.drawText(fit(subtitle, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
+        c.drawText(fit(codeOnly ? title : L10n.t("Enter the code"), head, card.width() - 100 * k), cx, card.top + 110 * k, head);
+        String sub = codeOnly ? subtitle : chosenLabel();
+        if (!sub.isEmpty()) c.drawText(fit(sub, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
         // the dots: the same for every arrow; the slots are empty rings
         long since = SystemClock.uptimeMillis() - shakeAt;
         float dx = 0;
@@ -427,20 +457,20 @@ final class UnlockPanel extends View {
         } else {
             c.drawText(L10n.t("Enter the code with the arrows, then press OK"), cx, card.top + 410 * k, mid);
         }
-        if (askScope != null && code.length() == 0) {   // OK on an empty code asks
-            String t = L10n.t("OK with no code: ask a parent");
-            float bw = big.measureText(t) + 80 * k;
-            button(c, new RectF(cx - bw / 2, card.top + 450 * k, cx + bw / 2, card.top + 526 * k), t, false, false);
-        }
-        if (!cancelLabel.isEmpty()) c.drawText(fit(cancelLabel, small, card.width() - 100 * k), cx, card.top + 590 * k, small);
+        String foot = codeOnly ? cancelLabel : askScope != null ? L10n.t("Back for other ways to unlock") : L10n.t("Back to change the time");
+        if (!foot.isEmpty()) c.drawText(fit(foot, small, card.width() - 100 * k), cx, card.top + 590 * k, small);
     }
 
-    private void drawMinutes(Canvas c, RectF card, float cx) {
-        c.drawText(L10n.t("How long?"), cx, card.top + 110 * k, head);
-        if (!title.isEmpty()) c.drawText(fit(title, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
+    private void drawPick(Canvas c, RectF card, float cx) {
+        float room = card.width() - 100 * k;
+        c.drawText(fit(title.isEmpty() ? L10n.t("How long?") : title, head, room), cx, card.top + 100 * k, head);
+        if (!subtitle.isEmpty()) c.drawText(fit(subtitle, mid, room), cx, card.top + 152 * k, mid);
+        head.setTextSize(36 * k);
+        c.drawText(L10n.t("For how long?"), cx, card.top + 232 * k, head);
+        head.setTextSize(44 * k);
         float bh = 76 * k;
         if (showScope) {
-            float y = card.top + 215 * k, bw = 280 * k;
+            float y = card.top + 268 * k, bw = 280 * k;
             button(c, new RectF(cx - bw - 8 * k, y, cx - 8 * k, y + bh), L10n.t("Only this app"), row == 0 && !wholeTv, !wholeTv);
             button(c, new RectF(cx + 8 * k, y, cx + bw + 8 * k, y + bh), L10n.t("Whole TV"), row == 0 && wholeTv, wholeTv);
         }
@@ -453,43 +483,54 @@ final class UnlockPanel extends View {
             widths[i] = big.measureText(labels[i]) + 56 * k;
             total += widths[i] + (i > 0 ? gap : 0);
         }
-        float x = cx - total / 2f, y = card.top + 330 * k;
+        float x = cx - total / 2f, y = card.top + (showScope ? 366 : 300) * k;
         for (int i = 0; i < CHIPS; i++) {
             button(c, new RectF(x, y, x + widths[i], y + bh), labels[i], row == 1 && chip == i, false);
             x += widths[i] + gap;
         }
         if (settings != null) {
-            float bw = 300 * k, sy = card.top + 450 * k;
+            float bw = 300 * k, sy = card.top + 466 * k;
             button(c, new RectF(cx - bw / 2, sy, cx + bw / 2, sy + bh), L10n.t("Settings"), row == 2, false);
         }
-        c.drawText(L10n.t("Left and right to choose, OK to unlock"), cx, card.top + 580 * k, small);
+        c.drawText(L10n.t("Left and right to choose, OK to continue"), cx, card.top + 568 * k, small);
+        if (!cancelLabel.isEmpty()) c.drawText(fit(cancelLabel, small, room), cx, card.top + 608 * k, small);
     }
 
-    private void drawAsk(Canvas c, RectF card, float cx) {
-        c.drawText(L10n.t("Ask a parent"), cx, card.top + 110 * k, head);
-        if (askLabel != null && !askLabel.isEmpty()) c.drawText(fit(askLabel, mid, card.width() - 100 * k), cx, card.top + 168 * k, mid);
-        long left = ParentPhone.nextAskInMs(getContext());
-        if (left > 0) {
-            long s = (left + 999) / 1000;
-            String t = s > 3600 ? L10n.t("No more requests today")
+    /** One of the two big choices of the HOW step. */
+    private void choiceCard(Canvas c, RectF r, String name, String caption, boolean focused) {
+        shape.setStyle(Paint.Style.FILL);
+        shape.setColor(focused ? 0xFFFFFFFF : 0x1FFFFFFF);
+        c.drawRoundRect(r, 32 * k, 32 * k, shape);
+        head.setColor(focused ? 0xFF111114 : Theme.WHITE);
+        c.drawText(fit(name, head, r.width() - 40 * k), r.centerX(), r.top + 84 * k, head);
+        head.setColor(Theme.WHITE);
+        small.setColor(focused ? 0xB3111114 : 0x99FFFFFF);
+        c.drawText(fit(caption, small, r.width() - 40 * k), r.centerX(), r.top + 142 * k, small);
+        small.setColor(0x99FFFFFF);
+    }
+
+    private void drawHow(Canvas c, RectF card, float cx) {
+        float room = card.width() - 100 * k;
+        c.drawText(fit(chosenLabel(), head, room), cx, card.top + 100 * k, head);
+        c.drawText(fit(L10n.t("How do you want to unlock it?"), mid, room), cx, card.top + 156 * k, mid);
+        float w = 440 * k, h = 190 * k, gap = 40 * k, y = card.top + 215 * k;
+        RectF left = new RectF(cx - gap / 2 - w, y, cx - gap / 2, y + h), right = new RectF(cx + gap / 2, y, cx + gap / 2 + w, y + h);
+        choiceCard(c, left, L10n.t("Enter the code"), L10n.t("With the remote's arrows"), how == 0);
+        long wait = askScope == null ? 0 : ParentPhone.nextAskInMs(getContext());
+        String caption;
+        if (wait > 0) {
+            long s = (wait + 999) / 1000;
+            caption = s > 3600 ? L10n.t("No more requests today")
                     : String.format(L10n.t("Next request in %s"), String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60));
-            c.drawText(t, cx, card.top + 330 * k, mid);
             postInvalidateDelayed(250);
         } else {
-            float bh = 76 * k, gap = 14 * k, total = 0;
-            float[] widths = new float[PRESETS.length];
-            for (int i = 0; i < PRESETS.length; i++) {
-                widths[i] = big.measureText(minutesLabel(PRESETS[i])) + 56 * k;
-                total += widths[i] + (i > 0 ? gap : 0);
-            }
-            float x = cx - total / 2f, y = card.top + 290 * k;
-            for (int i = 0; i < PRESETS.length; i++) {
-                button(c, new RectF(x, y, x + widths[i], y + bh), minutesLabel(PRESETS[i]), askChip == i, false);
-                x += widths[i] + gap;
-            }
-            c.drawText(L10n.t("Left and right to choose, OK to send"), cx, card.top + 470 * k, small);
+            caption = String.format(L10n.t("Asks for %s"), minutesLabel(askMinutes()));
         }
-        c.drawText(L10n.t("Back to return"), cx, card.top + 580 * k, small);
+        choiceCard(c, right, L10n.t("Ask a parent"), caption, how == 1);
+        if (!notice.isEmpty()) c.drawText(fit(notice, mid, room), cx, card.top + 470 * k, mid);
+        else c.drawText(fit(L10n.t("A message goes to your parent's phone"), small, room), cx, card.top + 470 * k, small);
+        c.drawText(L10n.t("Left and right to choose, OK to continue"), cx, card.top + 548 * k, small);
+        c.drawText(L10n.t("Back to change the time"), cx, card.top + 590 * k, small);
     }
 
     private void drawWait(Canvas c, RectF card, float cx) {
@@ -506,7 +547,7 @@ final class UnlockPanel extends View {
         c.drawText(L10n.t("Custom minutes"), cx, card.top + 110 * k, head);
         c.drawText(String.valueOf(custom), cx, centreY(huge, card.top + 300 * k), huge);
         c.drawText(L10n.t("minutes"), cx, card.top + 400 * k, mid);
-        c.drawText(L10n.t("Up and down: 5 minutes, left and right: 1 minute, OK to unlock"), cx, card.top + 540 * k, small);
+        c.drawText(L10n.t("Up and down: 5 minutes, left and right: 1 minute, OK to continue"), cx, card.top + 540 * k, small);
     }
 
     private String fit(String s, Paint p, float width) {

@@ -960,5 +960,17 @@
 "TV: forgotten code": "TV: código olvidado",
 "Someone on the TV asks to choose a new code. Allow only if it is you": "Alguien en la TV pide elegir un código nuevo. Permite solo si eres tú",
 "Allow a new code": "Permitir un código nuevo",
-"You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten.": "Eliges el código y lo introduces dos veces. Configura también el teléfono de los padres: es la única vía si olvidas el código."
+"You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten.": "Eliges el código y lo introduces dos veces. Configura también el teléfono de los padres: es la única vía si olvidas el código.",
+"For how long?": "¿Por cuánto tiempo?",
+"Left and right to choose, OK to continue": "Izquierda y derecha para elegir, OK para continuar",
+"Enter the code": "Introduce el código",
+"Unlock: %s": "Desbloquear: %s",
+"until the end of the day": "hasta el final del día",
+"How do you want to unlock it?": "¿Cómo quieres desbloquearlo?",
+"With the remote's arrows": "Con las flechas del mando",
+"Asks for %s": "Pide %s",
+"A message goes to your parent's phone": "Se envía un mensaje al teléfono de tus padres",
+"Back to change the time": "Atrás: cambiar el tiempo",
+"Back for other ways to unlock": "Atrás: otra forma de desbloquear",
+"Up and down: 5 minutes, left and right: 1 minute, OK to continue": "Arriba y abajo: 5 minutos, izquierda y derecha: 1 minuto, OK para continuar"
 }

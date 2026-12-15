@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 (15 December 2026)
+
+### What's new
+
+- **Screen time, a clearer lock screen:** three plain steps. First choose for how long (15 min, 30 min, 1 h, 2 h, your own, or the rest of the day, and for one app or the whole TV). Then choose how to unlock: **Enter the code** or **Ask a parent**, shown as two big buttons. Then do it. Back always goes one step back, and the parent's phone is still there while the code is waiting.
+
 ## 1.5.2 (15 December 2026)
 
 ### What's new

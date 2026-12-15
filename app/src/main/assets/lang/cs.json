@@ -1000,5 +1000,17 @@
 "TV: forgotten code": "TV: zapomenutý kód",
 "Someone on the TV asks to choose a new code. Allow only if it is you": "Někdo na TV žádá o nastavení nového kódu. Povol jen když jsi to ty",
 "Allow a new code": "Povolit nový kód",
-"You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten.": "Kód zvolíš a zadáš ho dvakrát. Nastav i Telefon rodiče: je to jediná cesta zpět, když kód zapomeneš."
+"You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten.": "Kód zvolíš a zadáš ho dvakrát. Nastav i Telefon rodiče: je to jediná cesta zpět, když kód zapomeneš.",
+"For how long?": "Na jak dlouho?",
+"Left and right to choose, OK to continue": "Vlevo a vpravo vyber, OK pokračuje",
+"Enter the code": "Zadej kód",
+"Unlock: %s": "Odemknout: %s",
+"until the end of the day": "do konce dne",
+"How do you want to unlock it?": "Jak to chceš odemknout?",
+"With the remote's arrows": "Šipkami na ovladači",
+"Asks for %s": "Požádá o %s",
+"A message goes to your parent's phone": "Rodiči přijde zpráva do telefonu",
+"Back to change the time": "Zpět: změnit čas",
+"Back for other ways to unlock": "Zpět: jiný způsob odemčení",
+"Up and down: 5 minutes, left and right: 1 minute, OK to continue": "Nahoru a dolů: 5 minut, vlevo a vpravo: 1 minuta, OK pokračuje"
 }
