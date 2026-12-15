@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Screen time (parental lock):** set free windows for the whole TV (e.g. weekdays 7:00–9:00) or for one app, put apps like SmartTube always behind a code, add breaks (e.g. 5 minutes every 55) and a daily limit. Outside the rules a full-screen lock covers the app and pauses the video. The code is a row of arrows on the remote, shown only as dots; after it, choose 15, 30, 60 or 120 minutes, your own number, or until the end of the day. The TV's own settings are locked too, so the lock can't simply be switched off. Customize → Screen time.
+- **Ask a parent:** a child presses OK on the lock without a code and picks the minutes; the parent's phone gets a pop-up from the free ntfy app with Allow / Only 15 min / Deny buttons, and one tap unlocks the TV.
+- **Set it up from your phone:** a hidden page of the phone remote, behind the same code, for the windows, apps, breaks and limits, quick unlocks and today's usage.
+- **Usage overview:** how long the TV and each app were on today and on each of the last 7 days.
+
 ## 1.4 (14 December 2026)
 
 ### What's new
