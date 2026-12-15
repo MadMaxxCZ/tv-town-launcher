@@ -334,6 +334,7 @@ final class PhoneRemote {
             }
         }
         if (i == null) return null;
+        if (!ScreenLock.allows(c, i)) return "locked";   // the phone has no card to ask for the code on: the TV does that
         c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         return "ok";
     }

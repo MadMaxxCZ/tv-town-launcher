@@ -179,6 +179,7 @@ public class MainActivity extends Activity implements HomeView.Listener {
 
     @Override
     public void onResumeFilm(MyMovies.Video video, long fromMs, String title) {
+        if (!ScreenLock.check(this, null, () -> onResumeFilm(video, fromMs, title))) return;   // it plays at once
         open(new Intent(this, MyMoviesActivity.class).putExtra(MyMoviesActivity.EXTRA_RESUME, video.key())
                 .putExtra(MyMoviesActivity.EXTRA_FROM, fromMs).putExtra(MyMoviesActivity.EXTRA_TITLE, title), null);
     }
@@ -761,7 +762,14 @@ public class MainActivity extends Activity implements HomeView.Listener {
         return weight.keySet().iterator().next();
     }
 
+    /** Every app or system screen TV Town starts goes through here, so this is where the screen-time lock asks. */
     private boolean open(Intent i, Rect from) {
+        boolean[] ok = {true};   // a locked one is reported as started: the card is up and it goes on after the code
+        ScreenLock.guardIntent(this, i, () -> ok[0] = launch(i, from));
+        return ok[0];
+    }
+
+    private boolean launch(Intent i, Rect from) {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             if (from != null) {

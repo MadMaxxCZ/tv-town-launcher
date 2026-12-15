@@ -1837,6 +1837,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             listener.onResumeFilm(ct.video, ct.from, ct.title);
             return;
         }
+        // an app's own title: the screen-time lock asks first when that app (or the TV) is locked
+        ScreenLock.guard((android.app.Activity) getContext(), ct.pkg, () -> launchContinue(ct));
+    }
+
+    private void launchContinue(Cont ct) {
         Context c = getContext();
         if (ct.intentUri != null && ct.intentUri.startsWith("kodi:")) {   // one of Kodi's own: Kodi opens, then plays it from where you stopped
             String[] part = ct.intentUri.split(":");
@@ -2594,10 +2599,23 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return 255;
     }
 
+    private long trailerGateAt;
+    private boolean trailerGate = true;
+
+    /** The screen-time lock says no video while the TV is locked. Asked at most every two seconds: this runs every frame. */
+    private boolean trailerMayPlay() {
+        long now = SystemClock.uptimeMillis();
+        if (now - trailerGateAt > 2000) {
+            trailerGateAt = now;
+            trailerGate = ScreenTime.mayPlay(getContext());
+        }
+        return trailerGate;
+    }
+
     /** Starts the trailer of the title in front once it has stayed a few seconds; stops it when anything else is in the way. */
     private void trailerTick(long now, boolean live, @Nullable Tmdb.Title feat) {
         if (trailer == null) return;
-        boolean want = live && feat != null && Features.on(getContext(), Features.TRAILER) && !Lite.on && !Frost.lighter
+        boolean want = live && feat != null && Features.on(getContext(), Features.TRAILER) && !Lite.on && !Frost.lighter && trailerMayPlay()
                 && (row == Row.ACTIONS || row == Row.TOP || row == Row.APPS) && noOverlay() && !inShelf();
         if (!want) {
             if (trailerKey != null) trailerStop();
@@ -4334,7 +4352,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             in = pm.getLeanbackLaunchIntentForPackage(pkg);
             if (in == null) in = pm.getLaunchIntentForPackage(pkg);
         }
-        if (in != null) getContext().startActivity(in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        if (in != null) ScreenLock.start((android.app.Activity) getContext(), in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         else openRandom(2);
     }
 
@@ -5731,6 +5749,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Phone remote"), kit.glyph(WheelArt.Glyph.KEY, 38), "f:" + Features.PHONE);
         s.add(GlassSheet.VALUE, L10n.t("Continue watching from apps"), kit.glyph(WheelArt.Glyph.PLAY, 38), "f:" + Features.APPS);
         s.add(GlassSheet.VALUE, L10n.t("Save from YouTube (OK twice)"), kit.glyph(WheelArt.Glyph.DOWN, 38), "f:" + Features.YT_SAVE);
+        // Screen time: one category that is a button (OK asks for the code); its pages are ScreenTimeSettings'
+        screenTime().newVisit();
+        s.addSection(L10n.t("Screen time"), kit.glyph(WheelArt.Glyph.KEY, 34), "st:enter");
+        s.add(GlassSheet.NOTE, L10n.t("Limit when the TV and its apps can be used."), null, null);
+        s.add(GlassSheet.NOTE, L10n.t(ScreenTime.hasCode(c) ? "Press OK and enter the code." : "Press OK to set it up."), null, null);
         s.addSection(L10n.t("Screensaver"), kit.glyph(WheelArt.Glyph.TV, 34));
         s.add(GlassSheet.ACTION, L10n.t("Screensaver"), kit.glyph(WheelArt.Glyph.TV, 38), "dreamapp");
         if (!Screensavers.installed(c, Screensavers.AERIAL))
@@ -5789,6 +5812,36 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 });
             }, "key").start();
         });
+    }
+
+    @Nullable
+    private ScreenTimeSettings screenTime;
+
+    private ScreenTimeSettings screenTime() {
+        if (screenTime == null) screenTime = new ScreenTimeSettings(getContext(), new ScreenTimeSettings.Host() {
+            @Override
+            public GlassKit kit() {
+                return kit;
+            }
+
+            @Override
+            public List<Apps.App> apps() {
+                return apps;
+            }
+
+            @Override
+            public void present(GlassSheet s) {
+                s.layout(getWidth(), getHeight(), 900, 9);
+                sheet = s;
+                invalidate();
+            }
+
+            @Override
+            public void switchOnHelper(GlassSheet s) {
+                activate(s, new GlassSheet.Row(GlassSheet.ACTION, "", null, "helper"));
+            }
+        });
+        return screenTime;
     }
 
     /** Weather: the town typed (on the remote or a phone); an empty answer turns it off. */
@@ -6387,6 +6440,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Context c = getContext();
         if (r.tag == null) return null;
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) return screenTime().value(tag);
         if (tag.startsWith("bt:")) {
             android.bluetooth.BluetoothDevice d = btDevice(tag.substring(3));
             if (d == null) return null;
@@ -6497,6 +6551,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     public void change(GlassSheet s, GlassSheet.Row r, int dir, boolean wrap) {
         Context c = getContext();
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) {
+            screenTime().change(s, tag, dir);
+            return;
+        }
         switch (tag) {
             case "applang": {   // the next language; every screen opens again in it
                 int at = java.util.Arrays.asList(Lang.CODES).indexOf(Lang.chosen());
@@ -6625,6 +6683,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     @Override
     public void activate(GlassSheet s, GlassSheet.Row r) {
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) {
+            screenTime().activate(s, r);
+            return;
+        }
         if (tag.equals("control")) {
             openControlCenter();
             return;

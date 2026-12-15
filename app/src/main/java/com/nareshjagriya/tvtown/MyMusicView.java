@@ -533,8 +533,18 @@ public class MyMusicView extends View implements Choreographer.FrameCallback, Mu
 
     // ---- playing ------------------------------------------------------------------------------------
 
+    /** Locked (the TV's windows): the code is asked here, and {@code again} runs after it. True when playing may start now. */
+    private boolean mayStart(Runnable again) {
+        return !(getContext() instanceof android.app.Activity) || ScreenLock.check((android.app.Activity) getContext(), null, again);
+    }
+
+    /** Play or pause; only starting needs the lock's say. */
+    private void toggle() {
+        if (player.playing() || mayStart(this::toggle)) player.toggle();
+    }
+
     private void play(List<MyMusic.Song> songs, int from, boolean shuffled, String name) {
-        if (songs.isEmpty()) return;
+        if (songs.isEmpty() || !mayStart(() -> play(songs, from, shuffled, name))) return;
         player.play(new ArrayList<>(songs), from, shuffled, name);
         showPlayer(true);
     }
@@ -1161,7 +1171,7 @@ public class MyMusicView extends View implements Choreographer.FrameCallback, Mu
         if (moreOpen) return moreKey(key, ok);
         if (!controls) {
             if (ok) {
-                player.toggle();
+                toggle();
                 say(player.playing() ? "▶" : "");
                 return true;
             }
@@ -1203,7 +1213,7 @@ public class MyMusicView extends View implements Choreographer.FrameCallback, Mu
         MyMusic.Song s = player.current();
         switch (c) {
             case C_PREV: player.previous(); break;
-            case C_PLAY: player.toggle(); break;
+            case C_PLAY: toggle(); break;
             case C_NEXT: player.next(); break;
             case C_SHUFFLE:
                 player.setShuffle(!player.shuffle());

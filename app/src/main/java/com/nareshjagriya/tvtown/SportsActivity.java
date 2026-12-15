@@ -1034,11 +1034,7 @@ public class SportsActivity extends Activity {
             Intent i = c.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
             if (i == null) i = c.getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) i = DeepLinks.playStore(c, pkg);
-            try {
-                c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (RuntimeException ex) {
-                Toast.makeText(c, R.string.not_available, Toast.LENGTH_SHORT).show();
-            }
+            ScreenLock.start((android.app.Activity) c, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
     }
 }

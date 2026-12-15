@@ -737,7 +737,8 @@ public class HomeKeyService extends AccessibilityService {
             main.postDelayed(screenTick, TICK_MS);
         }
         // The TV's own home screens are not content to lock (TV Town is opened from them when it is the home).
-        String pkg = launchers.contains(front) ? "" : front;
+        // Nothing known yet (just started) counts as TV Town, so the lock never covers a screen it hasn't seen.
+        String pkg = front == null || front.isEmpty() || launchers.contains(front) ? ScreenTime.OWN : front;
         ScreenTime.Decision d = ScreenTime.check(this, pkg);
         if (d.needsCode()) {
             if (SystemClock.uptimeMillis() - cancelledAt < CANCEL_GRACE_MS) return;
