@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5 (15 December 2026)
 
 ### What's new
 
