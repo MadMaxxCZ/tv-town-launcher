@@ -347,22 +347,21 @@ public class ScreenTimeTest {
         ScreenTime.State s = new ScreenTime.State();
         long t = 0;
         ScreenTime.Now n = new ScreenTime.Now(monday(12, 0).local, t, t);
-        // one slip costs nothing, the second makes a wait of 30 seconds
+        // one slip costs nothing, the second makes a wait of 2 minutes
         assertFalse(ScreenTime.verify(r, s, "LLLL", n));
         assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
         assertFalse(ScreenTime.verify(r, s, "LLLL", n));
-        assertEquals(30_000L, ScreenTime.coolDownLeftMs(s, n));
+        assertEquals(120_000L, ScreenTime.coolDownLeftMs(s, n));
         // the right code does nothing during the wait, and wrong ones aren't counted
         assertFalse(ScreenTime.verify(r, s, "UDLR", n));
         assertEquals(2, s.fails);
-        long[] waits = {120_000L, 600_000L, 1_800_000L, 3_600_000L, 3_600_000L};
+        // every wrong try after that waits longer: 5, 10, 30, then an hour
+        long[] waits = {300_000L, 600_000L, 1_800_000L, 3_600_000L, 3_600_000L};
         for (long w : waits) {
             t += ScreenTime.coolDownLeftMs(s, n) + 1;
             n = new ScreenTime.Now(n.local, t, t);
             assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
-            ScreenTime.verify(r, s, "LLLL", n);
-            assertEquals(0, ScreenTime.coolDownLeftMs(s, n));   // the first of a pair: no wait yet
-            ScreenTime.verify(r, s, "LLLL", n);
+            assertFalse(ScreenTime.verify(r, s, "LLLL", n));
             assertEquals(w, ScreenTime.coolDownLeftMs(s, n));
         }
         // success resets everything

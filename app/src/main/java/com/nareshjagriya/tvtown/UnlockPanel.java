@@ -231,13 +231,13 @@ final class UnlockPanel extends View {
             if (code.length() > 0) code.setLength(0);
             else if (breakLeft != null) step = BREAK;
             else host.onCancel();
-        } else if (waiting) {
-            return;   // nothing counts while waiting
-        } else if (arrow) {
-            if (code.length() < MAX_CODE) code.append(kc == KeyEvent.KEYCODE_DPAD_UP ? 'U' : kc == KeyEvent.KEYCODE_DPAD_DOWN ? 'D' : kc == KeyEvent.KEYCODE_DPAD_LEFT ? 'L' : 'R');
-        } else if (ok && code.length() == 0 && askScope != null) {
+        } else if (ok && code.length() == 0 && askScope != null) {   // also while waiting: the parent's phone is the way round it
             step = ASK;
             askChip = 1;
+        } else if (waiting) {
+            return;   // no code counts while waiting
+        } else if (arrow) {
+            if (code.length() < MAX_CODE) code.append(kc == KeyEvent.KEYCODE_DPAD_UP ? 'U' : kc == KeyEvent.KEYCODE_DPAD_DOWN ? 'D' : kc == KeyEvent.KEYCODE_DPAD_LEFT ? 'L' : 'R');
         } else if (ok) {
             String typed = code.toString();
             code.setLength(0);
@@ -420,14 +420,14 @@ final class UnlockPanel extends View {
         long wait = ScreenTime.coolDownLeftMs(getContext());
         if (wait > 0) {
             long s = (wait + 999) / 1000;
-            c.drawText(String.format(L10n.t("Try again in %s"), String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)), cx, card.top + 450 * k, mid);
+            c.drawText(String.format(L10n.t("Try again in %s"), String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)), cx, card.top + 410 * k, mid);
             postInvalidateDelayed(250);
         } else if (!notice.isEmpty()) {
             c.drawText(fit(notice, mid, card.width() - 100 * k), cx, card.top + 410 * k, mid);
         } else {
             c.drawText(L10n.t("Enter the code with the arrows, then press OK"), cx, card.top + 410 * k, mid);
         }
-        if (askScope != null && wait <= 0 && code.length() == 0) {   // OK on an empty code asks
+        if (askScope != null && code.length() == 0) {   // OK on an empty code asks
             String t = L10n.t("OK with no code: ask a parent");
             float bw = big.measureText(t) + 80 * k;
             button(c, new RectF(cx - bw / 2, card.top + 450 * k, cx + bw / 2, card.top + 526 * k), t, false, false);

@@ -717,14 +717,13 @@ final class ScreenTime {
     }
 
     /**
-     * Wrong tries so far (since the last success) make a wait after every second one, longer each time: 30 seconds after
-     * 2, 2 minutes after 4, 10 minutes after 6, 30 minutes after 8, then an hour. Two honest slips cost half a minute;
-     * guessing a code of six arrows (4096 of them) would take weeks.
+     * Wrong tries so far (since the last success): the first is free, the second makes a wait of 2 minutes, the third
+     * 5 minutes, the fourth 10, the fifth 30, and every one after that an hour. A slip costs nothing; guessing a code of
+     * six arrows (4096 of them) would take weeks. The parent's phone can still open the lock meanwhile.
      */
     static long coolDownFor(int fails) {
-        if (fails <= 0 || fails % 2 != 0) return 0;
-        int step = fails / 2;
-        return (step == 1 ? 30 : step == 2 ? 120 : step == 3 ? 600 : step == 4 ? 1800 : 3600) * 1000L;
+        if (fails < 2) return 0;
+        return (fails == 2 ? 2 : fails == 3 ? 5 : fails == 4 ? 10 : fails == 5 ? 30 : 60) * 60_000L;
     }
 
     private static boolean tryHash(Rules r, State s, String expected, String given, Now now) {

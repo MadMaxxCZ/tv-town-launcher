@@ -1,10 +1,16 @@
 # Changelog
 
+## 1.5.2 (15 December 2026)
+
+### What's new
+
+- **Screen time, longer waits after a wrong code:** the first wrong try is free, then every wrong try makes a wait: 2 minutes, 5, 10, 30 and then an hour. The child can still ask the parent's phone while waiting.
+
 ## 1.5.1 (15 December 2026)
 
 ### What's new
 
-- **Screen time, safer code:** two wrong tries make a wait of 30 seconds, then 2 minutes, 10 minutes, 30 minutes and an hour, so the code can't be guessed. The recovery code is gone (nothing to write down): if the code is forgotten, hold OK on the code screen and the parent's phone gets a pop-up with **Allow a new code** / **Deny**. The code is still chosen twice, shown only as dots.
+- **Screen time, safer code:** wrong tries make a wait, so the code can't be guessed. The recovery code is gone (nothing to write down): if the code is forgotten, hold OK on the code screen and the parent's phone gets a pop-up with **Allow a new code** / **Deny**. The code is still chosen twice, shown only as dots.
 
 ## 1.5 (15 December 2026)
 
