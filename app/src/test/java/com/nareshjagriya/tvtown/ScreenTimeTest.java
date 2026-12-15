@@ -175,8 +175,22 @@ public class ScreenTimeTest {
 
         s.grants.put(ScreenTime.TV, ScreenTime.newGrant(ScreenTime.TV, 15, n));
         assertTrue(check(r, s, "third.app", n).allowed());
-        assertTrue(check(r, s, ST, n).allowed());    // the TV unlock also opens an "always code" app
+        assertFalse(check(r, s, ST, n).allowed());   // the TV unlock does not open an "always code" app
+        assertEquals(ST, check(r, s, ST, n).scope);
+        s.grants.put(ST, ScreenTime.newGrant(ST, 15, n));
+        assertTrue(check(r, s, ST, n).allowed());    // only its own grant does
         assertTrue(ScreenTime.checkTv(r, s, n).allowed());
+    }
+
+    @Test
+    public void windowEndIsFoundOnlyWhenNear() {
+        ScreenTime.Rules r = rules();   // Monday 7-9 and 16-18
+        LocalDateTime end = monday(9, 0).local;
+        assertEquals(end, ScreenTime.tvWindowEnd(r, monday(8, 56).local.plusSeconds(20), 6));
+        assertEquals(end, ScreenTime.tvWindowEnd(r, monday(8, 59).local, 6));
+        assertNull(ScreenTime.tvWindowEnd(r, monday(8, 30).local, 6));
+        assertNull(ScreenTime.tvWindowEnd(r, monday(9, 1).local, 6));    // already closed
+        assertNull(ScreenTime.tvWindowEnd(new ScreenTime.Rules(), monday(8, 59).local, 6));
     }
 
     @Test

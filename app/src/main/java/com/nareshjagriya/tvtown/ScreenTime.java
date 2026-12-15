@@ -265,6 +265,21 @@ final class ScreenTime {
         return inWindow(r.tvWindows, t);
     }
 
+    /**
+     * When the TV's free window ends, if that is within {@code withinMin} minutes (the first whole minute it is no longer
+     * free); null if the TV is not free by its windows now, or stays free that long. For the warning before it closes.
+     */
+    @Nullable
+    static LocalDateTime tvWindowEnd(Rules r, LocalDateTime t, int withinMin) {
+        if (r.tvWindows.isEmpty() || !inWindow(r.tvWindows, t)) return null;
+        LocalDateTime base = t.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        for (int m = 1; m <= withinMin; m++) {
+            LocalDateTime next = base.plusMinutes(m);
+            if (!inWindow(r.tvWindows, next)) return next;
+        }
+        return null;
+    }
+
     // ---- decisions ----------------------------------------------------------------------------------------------
 
     static boolean isSettingsPkg(@Nullable String pkg) {
@@ -289,7 +304,8 @@ final class ScreenTime {
 
     /**
      * Whether {@code pkg} may be on screen. Order: off; TV Town and the TV's chrome; TV settings (only their own short
-     * grant: free minutes for the TV must not open them); a grant for the TV or the app; the app's own mode; else the
+     * grant: free minutes for the TV must not open them); a grant for the app; an "always code" app (a TV grant doesn't
+     * open it); a grant for the TV; the app's own mode; else the
      * TV's windows. A null package means "the TV in general".
      */
     static Decision check(Rules r, State s, @Nullable String pkg, Now now) {
@@ -299,11 +315,12 @@ final class ScreenTime {
         if (r.lockTvSettings && isSettingsPkg(pkg)) {
             return granted(s, SETTINGS, now) ? Decision.ALLOW : Decision.needCode(SETTINGS, null);
         }
-        if (granted(s, TV, now) || granted(s, pkg, now)) return Decision.ALLOW;
+        if (granted(s, pkg, now)) return Decision.ALLOW;
         AppRule a = r.app(pkg);
+        // "always on code" means it: free minutes for the TV don't open it, only a grant for the app itself does
+        if (CODE.equals(a.mode)) return Decision.needCode(pkg, null);
+        if (granted(s, TV, now)) return Decision.ALLOW;
         switch (a.mode) {
-            case CODE:
-                return Decision.needCode(pkg, null);
             case FREE:
                 return Decision.ALLOW;
             case SCHEDULE:

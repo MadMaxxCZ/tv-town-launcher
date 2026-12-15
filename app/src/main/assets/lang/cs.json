@@ -849,5 +849,21 @@
 "Left and right to choose, OK to unlock": "Vlevo a vpravo vybereš, OK odemkne",
 "Custom minutes": "Vlastní počet minut",
 "minutes": "minut",
-"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Nahoru a dolů: 5 minut, vlevo a vpravo: 1 minuta, OK odemkne"
+"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Nahoru a dolů: 5 minut, vlevo a vpravo: 1 minuta, OK odemkne",
+"%s is locked": "%s je zamčený",
+"The TV is locked": "TV je zamčená",
+"TV settings are locked": "Nastavení TV je zamčené",
+"Back to TV Town": "Zpět na TV Town",
+"today": "dnes",
+"tomorrow": "zítra",
+"on Monday": "v pondělí",
+"on Tuesday": "v úterý",
+"on Wednesday": "ve středu",
+"on Thursday": "ve čtvrtek",
+"on Friday": "v pátek",
+"on Saturday": "v sobotu",
+"on Sunday": "v neděli",
+"Free window starts %s at %s": "Volné okno začíná %s v %s",
+"5 minutes left": "Ještě 5 minut",
+"1 minute left": "Ještě 1 minuta"
 }

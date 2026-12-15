@@ -809,5 +809,21 @@
 "Left and right to choose, OK to unlock": "Izquierda y derecha para elegir, OK para desbloquear",
 "Custom minutes": "Minutos a medida",
 "minutes": "minutos",
-"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Arriba y abajo: 5 minutos, izquierda y derecha: 1 minuto, OK para desbloquear"
+"Up and down: 5 minutes, left and right: 1 minute, OK to unlock": "Arriba y abajo: 5 minutos, izquierda y derecha: 1 minuto, OK para desbloquear",
+"%s is locked": "%s está bloqueado",
+"The TV is locked": "La TV está bloqueada",
+"TV settings are locked": "Los ajustes de la TV están bloqueados",
+"Back to TV Town": "Volver a TV Town",
+"today": "hoy",
+"tomorrow": "mañana",
+"on Monday": "el lunes",
+"on Tuesday": "el martes",
+"on Wednesday": "el miércoles",
+"on Thursday": "el jueves",
+"on Friday": "el viernes",
+"on Saturday": "el sábado",
+"on Sunday": "el domingo",
+"Free window starts %s at %s": "La franja libre empieza %s a las %s",
+"5 minutes left": "Quedan 5 minutos",
+"1 minute left": "Queda 1 minuto"
 }
