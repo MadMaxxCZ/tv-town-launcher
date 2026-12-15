@@ -115,7 +115,7 @@ final class ScreenTime {
 
     static final class Rules {
         boolean enabled;
-        String codeHash = "", salt = "", recoveryHash = "";
+        String codeHash = "", salt = "";
         List<Window> tvWindows = new ArrayList<>();
         /** With no windows at all: FREE = the TV is free, LOCKED (default) = everything needs the code. */
         String whenNoWindows = LOCKED;
@@ -706,31 +706,25 @@ final class ScreenTime {
         return sb.toString();
     }
 
-    /** Sets (or changes) the code. The salt stays, so an earlier recovery code keeps working. */
+    /** Sets (or changes) the code. */
     static void applyCode(Rules r, String code) {
         if (r.salt.isEmpty()) r.salt = randomHex(16);
         r.codeHash = hash(r.salt, code);
-    }
-
-    /** Makes a new recovery code (10 digits), stores its hash and returns it. Shown once. */
-    static String applyRecovery(Rules r) {
-        if (r.salt.isEmpty()) r.salt = randomHex(16);
-        SecureRandom rnd = new SecureRandom();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 10; i++) sb.append(rnd.nextInt(10));
-        r.recoveryHash = hash(r.salt, "r:" + sb);
-        return sb.toString();
     }
 
     static long coolDownLeftMs(State s, Now now) {
         return s.coolDown == null ? 0 : s.coolDown.leftMs(now);
     }
 
-    /** Wrong tries so far (since the last success) make a wait: 1 minute after 5, 5 minutes after 10, 15 minutes after 15, 20… */
+    /**
+     * Wrong tries so far (since the last success) make a wait after every second one, longer each time: 30 seconds after
+     * 2, 2 minutes after 4, 10 minutes after 6, 30 minutes after 8, then an hour. Two honest slips cost half a minute;
+     * guessing a code of six arrows (4096 of them) would take weeks.
+     */
     static long coolDownFor(int fails) {
-        if (fails <= 0 || fails % 5 != 0) return 0;
-        int step = fails / 5;
-        return (step == 1 ? 1 : step == 2 ? 5 : 15) * 60_000L;
+        if (fails <= 0 || fails % 2 != 0) return 0;
+        int step = fails / 2;
+        return (step == 1 ? 30 : step == 2 ? 120 : step == 3 ? 600 : step == 4 ? 1800 : 3600) * 1000L;
     }
 
     private static boolean tryHash(Rules r, State s, String expected, String given, Now now) {
@@ -755,10 +749,6 @@ final class ScreenTime {
     /** Checks the code, counting a wrong one. False while waiting. */
     static boolean verify(Rules r, State s, String code, Now now) {
         return tryHash(r, s, r.codeHash, code == null ? null : hash(r.salt, code), now);
-    }
-
-    static boolean verifyRecovery(Rules r, State s, String digits, Now now) {
-        return tryHash(r, s, r.recoveryHash, digits == null ? null : hash(r.salt, "r:" + digits), now);
     }
 
     // ---- JSON ---------------------------------------------------------------------------------------------------
@@ -808,7 +798,7 @@ final class ScreenTime {
                 String k = it.next();
                 o.put(k, r.extra.get(k));
             }
-            o.put("enabled", r.enabled).put("codeHash", r.codeHash).put("salt", r.salt).put("recoveryHash", r.recoveryHash);
+            o.put("enabled", r.enabled).put("codeHash", r.codeHash).put("salt", r.salt);
             JSONObject tv = new JSONObject().put("windows", windowsJson(r.tvWindows)).put("whenNoWindows", r.whenNoWindows);
             if (r.tvBreak != null) tv.put("break", breakJson(r.tvBreak));
             if (r.tvDailyMin != null) tv.put("dailyMin", r.tvDailyMin);
@@ -836,7 +826,6 @@ final class ScreenTime {
             r.enabled = o.optBoolean("enabled");
             r.codeHash = o.optString("codeHash");
             r.salt = o.optString("salt");
-            r.recoveryHash = o.optString("recoveryHash");
             r.lockTvSettings = o.optBoolean("lockTvSettings", true);
             JSONObject tv = o.optJSONObject("tv");
             if (tv != null) {
@@ -1110,14 +1099,6 @@ final class ScreenTime {
         return ok;
     }
 
-    /** Same for the 10-digit recovery code. */
-    static synchronized boolean verifyRecovery(Context c, String digits) {
-        State s = state(c);
-        boolean ok = verifyRecovery(rules(c), s, digits, Now.real());
-        saveState(c, s);
-        return ok;
-    }
-
     /** Milliseconds left of the wait after too many wrong tries; 0 when it can be tried. */
     static synchronized long coolDownLeftMs(Context c) {
         return coolDownLeftMs(state(c), Now.real());
@@ -1135,14 +1116,6 @@ final class ScreenTime {
         saveState(c, s);
         ParentWeb.signOutAll();   // a phone signed in with the old code shouldn't keep its way in
         return true;
-    }
-
-    /** A new recovery code for the parent to write down. Only its hash is kept. */
-    static synchronized String newRecoveryCode(Context c) {
-        Rules r = rules(c);
-        String code = applyRecovery(r);
-        save(c, r);
-        return code;
     }
 
     /** Unlocks {@code scope} (TV, SETTINGS or a package) for {@code minutes}, or until midnight with {@link #END_OF_DAY}. */

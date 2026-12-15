@@ -255,7 +255,7 @@ Set when the TV is free, for example weekdays 7:00–9:00 and weekends 8:00–19
 
 ### A code nobody can read off the screen
 
-The code is 4–8 presses of the remote's arrows, confirmed with OK. Every press shows the same dot, so children watching the screen can't learn it. After the code, choose 15, 30, 60 or 120 minutes, your own number or until the end of the day, for this app or the whole TV. A recovery code (shown once when you set it up) opens the settings if you forget it.
+The code is 4–8 presses of the remote's arrows, confirmed with OK. Every press shows the same dot, so children watching the screen can't learn it. After the code, choose 15, 30, 60 or 120 minutes, your own number or until the end of the day, for this app or the whole TV. If the code is forgotten, the parent's phone (ntfy) can allow a new one with one tap.
 
 ### Breaks and a daily limit
 

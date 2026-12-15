@@ -22,7 +22,7 @@ import java.time.format.TextStyle;
  * itself: an app, a film, a song, a trailer. A call site asks {@link #guard} with what it is about to start; allowed, the
  * action runs at once, otherwise the unlock card comes up in that screen, and a right code runs the action afterwards.
  *
- * Also the cards of the settings (code to enter, set a code, recovery) on the same footing, so every screen can host them.
+ * Also the cards of the settings (code to enter, set a code) on the same footing, so every screen can host them.
  */
 final class ScreenLock {
 
@@ -187,7 +187,7 @@ final class ScreenLock {
 
     /**
      * The code before the Screen time settings. Nothing is granted: it only lets this visit in. Holding OK for a moment
-     * offers the recovery code, and a right one goes on to choose a new code.
+     * asks the parent's phone for a new code, if the code was forgotten.
      */
     static void enterSettings(Activity a, Runnable ok) {
         UnlockPanel p = new UnlockPanel(a, new UnlockPanel.Host() {
@@ -210,60 +210,64 @@ final class ScreenLock {
         p.setCodeOnly(true);
         p.setTexts(L10n.t("Screen time"), L10n.t("Enter the code to open the settings"));
         p.setCancelLabel(L10n.t("Forgot the code? Hold OK. Back to cancel"));
-        show(a, p, () -> recover(a, ok));
+        show(a, p, () -> forgot(a, ok));
     }
 
-    /** A recovery code typed right: choose a new code (and get a new recovery code), then carry on. */
-    private static void recover(Activity a, Runnable ok) {
+    /** Choose a code twice and keep it. Then {@code done}. */
+    static void setCode(Activity a, Runnable done) {
         hide(a);
-        show(a, new ScreenLockCard(a, ScreenLockCard.RECOVERY_IN, null, new ScreenLockCard.Host() {
-            @Override
-            public void onDone(String value) {
-                hide(a);
-                a.getWindow().getDecorView().post(() -> setCode(a, true, ok));
-            }
-
-            @Override
-            public void onCancel() {
-                hide(a);
-            }
-        }), null);
-    }
-
-    /** Choose a code twice and keep it; with {@code newRecovery} also make and show a recovery code. Then {@code done}. */
-    static void setCode(Activity a, boolean newRecovery, Runnable done) {
-        hide(a);
-        show(a, new ScreenLockCard(a, ScreenLockCard.SET_CODE, null, new ScreenLockCard.Host() {
+        show(a, new ScreenLockCard(a, new ScreenLockCard.Host() {
             @Override
             public void onDone(String code) {
                 ScreenTime.setCode(a, code);
-                hide(a);
-                if (newRecovery) a.getWindow().getDecorView().post(() -> showRecovery(a, done));
-                else a.getWindow().getDecorView().post(done);
-            }
-
-            @Override
-            public void onCancel() {
-                hide(a);
-            }
-        }), null);
-    }
-
-    /** A new recovery code on a card, until the parent says it is written down. */
-    static void showRecovery(Activity a, Runnable done) {
-        hide(a);
-        String code = ScreenTime.newRecoveryCode(a);
-        show(a, new ScreenLockCard(a, ScreenLockCard.SHOW_RECOVERY, code, new ScreenLockCard.Host() {
-            @Override
-            public void onDone(String value) {
                 hide(a);
                 a.getWindow().getDecorView().post(done);
             }
 
             @Override
             public void onCancel() {
+                hide(a);
             }
         }), null);
+    }
+
+    /**
+     * The code was forgotten: ask the parent's phone (ntfy) for a new one. The pop-up there has Allow and Deny; one tap
+     * on Allow lets this TV choose a new code. Without the phone set up there is no way back but clearing TV Town's data.
+     */
+    private static void forgot(Activity a, Runnable ok) {
+        if (!ParentPhone.ready(a)) {
+            android.widget.Toast.makeText(a, L10n.t("Set up Parent's phone in Screen time first. Without it only clearing TV Town's data helps"), android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        long gap = ParentPhone.nextAskInMs(a);
+        if (gap > 0) {
+            android.widget.Toast.makeText(a, String.format(L10n.t("Next request in %s"), String.format(java.util.Locale.US, "%d:%02d", gap / 60000, gap / 1000 % 60)), android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.Toast.makeText(a, L10n.t("Asked the parent's phone. Waiting up to 15 minutes"), android.widget.Toast.LENGTH_LONG).show();
+        ParentPhone.ask(a, 1, ParentPhone.RESET, "", new ParentPhone.Callback() {
+            @Override
+            public void approved(int minutes) {
+                hide(a);
+                a.getWindow().getDecorView().post(() -> setCode(a, ok));
+            }
+
+            @Override
+            public void denied() {
+                android.widget.Toast.makeText(a, L10n.t("The parent said no"), android.widget.Toast.LENGTH_LONG).show();
+            }
+
+            @Override
+            public void timeout() {
+                android.widget.Toast.makeText(a, L10n.t("No answer"), android.widget.Toast.LENGTH_LONG).show();
+            }
+
+            @Override
+            public void error() {
+                android.widget.Toast.makeText(a, L10n.t("Could not send. Check the internet"), android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /** The editor of one free window (null: a new one). */

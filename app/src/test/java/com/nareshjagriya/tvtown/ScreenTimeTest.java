@@ -341,62 +341,37 @@ public class ScreenTimeTest {
     }
 
     @Test
-    public void coolDownGrowsAndResets() {
+    public void coolDownComesAfterTwoWrongTries() {
         ScreenTime.Rules r = new ScreenTime.Rules();
         ScreenTime.applyCode(r, "UDLR");
         ScreenTime.State s = new ScreenTime.State();
         long t = 0;
-        // 5 wrong: 1 minute
-        for (int i = 0; i < 4; i++) {
-            ScreenTime.verify(r, s, "LLLL", new ScreenTime.Now(monday(12, 0).local, t, t));
-            assertEquals(0, ScreenTime.coolDownLeftMs(s, new ScreenTime.Now(monday(12, 0).local, t, t)));
-        }
         ScreenTime.Now n = new ScreenTime.Now(monday(12, 0).local, t, t);
+        // one slip costs nothing, the second makes a wait of 30 seconds
         assertFalse(ScreenTime.verify(r, s, "LLLL", n));
-        assertEquals(60_000L, ScreenTime.coolDownLeftMs(s, n));
+        assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
+        assertFalse(ScreenTime.verify(r, s, "LLLL", n));
+        assertEquals(30_000L, ScreenTime.coolDownLeftMs(s, n));
         // the right code does nothing during the wait, and wrong ones aren't counted
         assertFalse(ScreenTime.verify(r, s, "UDLR", n));
-        assertEquals(5, s.fails);
-        t += 61_000;
-        n = new ScreenTime.Now(n.local, t, t);
-        assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
-        // next 5: 5 minutes
-        for (int i = 0; i < 5; i++) ScreenTime.verify(r, s, "LLLL", n);
-        assertEquals(5 * 60_000L, ScreenTime.coolDownLeftMs(s, n));
-        t += 5 * 60_000L + 1;
-        n = new ScreenTime.Now(n.local, t, t);
-        // then 15 minutes, and it stays 15
-        for (int i = 0; i < 5; i++) ScreenTime.verify(r, s, "LLLL", n);
-        assertEquals(15 * 60_000L, ScreenTime.coolDownLeftMs(s, n));
-        t += 15 * 60_000L + 1;
-        n = new ScreenTime.Now(n.local, t, t);
-        for (int i = 0; i < 5; i++) ScreenTime.verify(r, s, "LLLL", n);
-        assertEquals(15 * 60_000L, ScreenTime.coolDownLeftMs(s, n));
+        assertEquals(2, s.fails);
+        long[] waits = {120_000L, 600_000L, 1_800_000L, 3_600_000L, 3_600_000L};
+        for (long w : waits) {
+            t += ScreenTime.coolDownLeftMs(s, n) + 1;
+            n = new ScreenTime.Now(n.local, t, t);
+            assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
+            ScreenTime.verify(r, s, "LLLL", n);
+            assertEquals(0, ScreenTime.coolDownLeftMs(s, n));   // the first of a pair: no wait yet
+            ScreenTime.verify(r, s, "LLLL", n);
+            assertEquals(w, ScreenTime.coolDownLeftMs(s, n));
+        }
         // success resets everything
-        t += 15 * 60_000L + 1;
+        t += 3_600_001L;
         n = new ScreenTime.Now(n.local, t, t);
         assertTrue(ScreenTime.verify(r, s, "UDLR", n));
         assertEquals(0, s.fails);
-        for (int i = 0; i < 4; i++) ScreenTime.verify(r, s, "LLLL", n);
+        ScreenTime.verify(r, s, "LLLL", n);
         assertEquals(0, ScreenTime.coolDownLeftMs(s, n));
-    }
-
-    @Test
-    public void recoveryCode() {
-        ScreenTime.Rules r = new ScreenTime.Rules();
-        ScreenTime.applyCode(r, "UDLR");
-        String rec = ScreenTime.applyRecovery(r);
-        assertEquals(10, rec.length());
-        assertTrue(rec.matches("[0-9]{10}"));
-        assertFalse(r.recoveryHash.contains(rec));
-        ScreenTime.State s = new ScreenTime.State();
-        ScreenTime.Now n = monday(12, 0);
-        assertFalse(ScreenTime.verifyRecovery(r, s, "0000000000", n));
-        assertTrue(ScreenTime.verifyRecovery(r, s, rec, n));
-        // the recovery code is not the code, and the code is not the recovery code
-        assertFalse(ScreenTime.verify(r, s, rec, n));
-        ScreenTime.applyCode(r, "RRRR");   // changing the code keeps the recovery code valid
-        assertTrue(ScreenTime.verifyRecovery(r, new ScreenTime.State(), rec, n));
     }
 
     @Test
@@ -679,7 +654,6 @@ public class ScreenTimeTest {
         ScreenTime.Rules r = rules();
         r.codeHash = "H";
         r.salt = "S";
-        r.recoveryHash = "R";
         org.json.JSONObject o = ScreenTime.toJson(r);
         o.put("parentPhone", new org.json.JSONObject().put("askTopic", "secret"));
         o.put("parentPhoneAsked", 3);

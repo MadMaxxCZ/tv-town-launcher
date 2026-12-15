@@ -992,5 +992,13 @@
 "Same Wi-Fi as the TV.": "Stejná Wi-Fi jako TV.",
 "The phone remote is switched off, so this page won't work.": "Telefonní ovladač je vypnutý, takže stránka nepůjde.",
 "Switch it on in Phone remote.": "Zapni ho v Telefonním ovladači.",
-"No network": "Bez sítě"
+"No network": "Bez sítě",
+"Set up Parent's phone in Screen time first. Without it only clearing TV Town's data helps": "Nejdřív nastav Telefon rodiče v Čase u TV. Bez něj pomůže jen smazání dat TV Town",
+"Asked the parent's phone. Waiting up to 15 minutes": "Poslal jsem žádost na telefon rodiče. Čekám až 15 minut",
+"No answer": "Bez odpovědi",
+"Could not send. Check the internet": "Nepodařilo se odeslat. Zkontroluj internet",
+"TV: forgotten code": "TV: zapomenutý kód",
+"Someone on the TV asks to choose a new code. Allow only if it is you": "Někdo na TV žádá o nastavení nového kódu. Povol jen když jsi to ty",
+"Allow a new code": "Povolit nový kód",
+"You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten.": "Kód zvolíš a zadáš ho dvakrát. Nastav i Telefon rodiče: je to jediná cesta zpět, když kód zapomeneš."
 }

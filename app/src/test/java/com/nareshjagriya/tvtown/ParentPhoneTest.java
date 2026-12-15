@@ -105,4 +105,18 @@ public class ParentPhoneTest {
         // a clock set back: only the short gap, never hours
         assertEquals(5 * min, ParentPhone.waitMs(now, now + 500 * min, "2026-01-01", 1, "2026-01-01", 99 * min));
     }
+
+    @Test
+    public void forgottenCodeAsksWithAllowAndDenyOnly() throws Exception {
+        org.json.JSONObject o = ParentPhone.resetMessage("ask", "https://ntfy.sh/reply", "n0nce", "T", "M", "Allow", "Deny");
+        org.json.JSONArray a = o.getJSONArray("actions");
+        assertEquals(2, a.length());
+        assertEquals("ok:n0nce:1", a.getJSONObject(0).getString("body"));
+        assertEquals("no:n0nce", a.getJSONObject(1).getString("body"));
+        assertEquals(4, o.getInt("priority"));
+        // the same single-use check as for minutes: only this nonce, never more than the one asked
+        assertTrue(ParentPhone.parseBody("ok:n0nce:1", "n0nce", 1).ok);
+        assertNull(ParentPhone.parseBody("ok:other:1", "n0nce", 1));
+        assertNull(ParentPhone.parseBody("ok:n0nce:30", "n0nce", 1));
+    }
 }

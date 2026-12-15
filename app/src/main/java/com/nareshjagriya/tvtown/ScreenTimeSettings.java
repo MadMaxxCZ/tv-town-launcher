@@ -228,8 +228,8 @@ final class ScreenTimeSettings {
             case "st:enter":
                 enter(s);
                 return;
-            case "st:setup":   // the first time: a code twice, then the recovery code, then the lock is on
-                ScreenLock.setCode(activity(), true, () -> {
+            case "st:setup":   // the first time: a code twice, then the lock is on
+                ScreenLock.setCode(activity(), () -> {
                     ScreenTime.Rules r = ScreenTime.rules(ctx);
                     r.enabled = true;
                     ScreenTime.save(ctx, r);
@@ -259,10 +259,7 @@ final class ScreenTimeSettings {
                 host.present(ParentWebSettings.sheet(activity(), host.kit(), s));
                 return;
             case "st:chcode":
-                ScreenLock.setCode(activity(), false, () -> s.say(L10n.t("Code changed")));
-                return;
-            case "st:newrec":
-                ScreenLock.showRecovery(activity(), () -> s.say(L10n.t("New recovery code made. The old one no longer works")));
+                ScreenLock.setCode(activity(), () -> s.say(L10n.t("Code changed")));
                 return;
             default:
                 if (tag.startsWith("st:win:")) editWindow(s, "", tag.substring(7));
@@ -307,7 +304,7 @@ final class ScreenTimeSettings {
         GlassSheet s = sheet("Screen time", WheelArt.Glyph.KEY, "stintro", from);
         s.add(GlassSheet.NOTE, L10n.t("Choose when the TV and each app can be used."), null, null);
         s.add(GlassSheet.NOTE, L10n.t("Outside that time it asks for a code from the remote."), null, null);
-        s.add(GlassSheet.NOTE, L10n.t("You choose the code, then get a recovery code to write down."), null, null);
+        s.add(GlassSheet.NOTE, L10n.t("You choose the code and enter it twice. Set up Parent's phone too: it is the only way back if the code is forgotten."), null, null);
         s.add(GlassSheet.NOTE, L10n.t("The home helper must be on, so the lock can guard other apps."), null, null);
         s.add(GlassSheet.ACTION, L10n.t("Set a code and start"), icon(WheelArt.Glyph.KEY), "st:setup");
         host.present(s);
@@ -435,7 +432,6 @@ final class ScreenTimeSettings {
         s.add(GlassSheet.NOTE, L10n.t("With this on, the TV's own settings need the code too."), null, null);
         s.add(GlassSheet.VALUE, L10n.t("Lock the TV's settings"), icon(WheelArt.Glyph.GEAR), "st:lockset");
         s.add(GlassSheet.ACTION, L10n.t("Change the code"), icon(WheelArt.Glyph.KEY), "st:chcode");
-        s.add(GlassSheet.ACTION, L10n.t("New recovery code"), icon(WheelArt.Glyph.REDO), "st:newrec");
         host.present(s);
     }
 

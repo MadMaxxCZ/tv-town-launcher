@@ -47,6 +47,8 @@ final class ParentPhone {
         void done(boolean ok);
     }
 
+    /** The scope of a request for a new code (the old one forgotten): nothing is granted, the parent only allows choosing a code. */
+    static final String RESET = "reset";
     static final String DEFAULT_SERVER = "https://ntfy.sh";
     static final long MIN_GAP_MS = 5 * 60_000L, WAIT_MS = 15 * 60_000L, POLL_MS = 3000;
     static final int MAX_PER_DAY = 6;
@@ -131,9 +133,13 @@ final class ParentPhone {
         final String server = server(app), askTopic = askTopic(app), replyTopic = prefs(app).getString("reply", "");
         final String nonce = newNonce(RANDOM);
         final long since = System.currentTimeMillis() / 1000 - 30;   // a little slack for clocks that differ
-        final String json = actionsMessage(askTopic, server + "/" + replyTopic, nonce, minutes,
-                String.format(L10n.t("TV: request for %d min"), minutes), appLabel,
-                L10n.t("Allow %d min"), L10n.t("Only 15 min"), L10n.t("Deny")).toString();
+        final boolean reset = RESET.equals(scope);
+        final String json = (reset
+                ? resetMessage(askTopic, server + "/" + replyTopic, nonce, L10n.t("TV: forgotten code"), L10n.t("Someone on the TV asks to choose a new code. Allow only if it is you"),
+                        L10n.t("Allow a new code"), L10n.t("Deny"))
+                : actionsMessage(askTopic, server + "/" + replyTopic, nonce, minutes,
+                        String.format(L10n.t("TV: request for %d min"), minutes), appLabel,
+                        L10n.t("Allow %d min"), L10n.t("Only 15 min"), L10n.t("Deny"))).toString();
         waitingSince = System.currentTimeMillis();
         new Thread(() -> {
             if (!post(server, json)) {
@@ -154,7 +160,7 @@ final class ParentPhone {
                 if (r == null) continue;
                 if (r.ok) {
                     finish(mine, () -> {
-                        ScreenTime.grant(app, scope, r.minutes);
+                        if (!reset) ScreenTime.grant(app, scope, r.minutes);
                         cb.approved(r.minutes);
                     });
                 } else {
@@ -263,6 +269,19 @@ final class ParentPhone {
             actions.put(action(deny, replyUrl, "no:" + nonce));
             return new JSONObject().put("topic", askTopic).put("title", title).put("message", text).put("priority", 4)
                     .put("tags", new JSONArray().put("tv")).put("actions", actions);
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The publish for a forgotten code: Allow (answers like one minute) and Deny. */
+    static JSONObject resetMessage(String askTopic, String replyUrl, String nonce, String title, String text, String allow, String deny) {
+        try {
+            JSONArray actions = new JSONArray();
+            actions.put(action(allow, replyUrl, "ok:" + nonce + ":1"));
+            actions.put(action(deny, replyUrl, "no:" + nonce));
+            return new JSONObject().put("topic", askTopic).put("title", title).put("message", text).put("priority", 4)
+                    .put("tags", new JSONArray().put("tv").put("key")).put("actions", actions);
         } catch (org.json.JSONException e) {
             throw new IllegalStateException(e);
         }

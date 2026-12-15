@@ -146,7 +146,6 @@ public class ParentWebTest {
         ScreenTime.Rules r = new ScreenTime.Rules();
         r.codeHash = "h";
         r.salt = "s";
-        r.recoveryHash = "rec";
         r.tvDailyMin = 60;
         ParentWeb.apply(r, json("{\"enabled\":true,\"tvWindows\":[{\"days\":127,\"from\":0,\"to\":60}],\"whenNoWindows\":\"free\"}"));
         assertTrue(r.enabled);
@@ -213,7 +212,6 @@ public class ParentWebTest {
         ScreenTime.Rules r = new ScreenTime.Rules();
         r.codeHash = "secrethash";
         r.salt = "saltysalt";
-        r.recoveryHash = "recoveryhash";
         String s = ParentWeb.rulesJson(r).toString();
         assertFalse(s.contains("secrethash"));
         assertFalse(s.contains("saltysalt"));
