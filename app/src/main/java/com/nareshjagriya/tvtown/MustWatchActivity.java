@@ -87,10 +87,6 @@ public class MustWatchActivity extends Activity implements MustWatchView.Listene
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
             return;
         }
-        try {
-            startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
-        }
+        ScreenLock.start(this, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }
