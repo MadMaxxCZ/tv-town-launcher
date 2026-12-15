@@ -13,6 +13,7 @@ import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -212,6 +213,8 @@ final class ScreenTime {
         /** Today's use in ms for each scope; {@link #day} says which day (local date, "2026-12-14"). */
         final Map<String, Long> today = new LinkedHashMap<>();
         String day = "";
+        /** Finished days: date ("2026-12-13") to that day's counters (same keys as {@link #today}); at most {@link #HISTORY_DAYS}. */
+        final Map<String, Map<String, Long>> history = new LinkedHashMap<>();
         /** Only in memory: when the last tick was (uptime) and what was in use then; the time since is counted for those. */
         long lastTick;
         Set<String> lastActive = new HashSet<>();
@@ -389,6 +392,106 @@ final class ScreenTime {
         return v == null ? 0 : v;
     }
 
+    /** How many finished days are kept, and how many apps of each (the TV's own total is always kept). */
+    static final int HISTORY_DAYS = 14, HISTORY_APPS = 10;
+
+    /**
+     * A new day (ISO date) starts the counters again. The finished day goes to the history first (days nobody used the TV
+     * are simply not there). If the clock went back, nothing is archived: the later day is not finished and must not end
+     * up in the history under a date that has not happened yet.
+     */
+    static void rollDay(State s, String day) {
+        if (s.day.equals(day)) return;
+        if (!s.day.isEmpty() && s.day.compareTo(day) < 0) archive(s, s.day, s.today);
+        s.day = day;
+        s.today.clear();
+        // a clock that went back to a day already in the history: carry on with what it had, so nothing is counted twice
+        Map<String, Long> had = s.history.remove(day);
+        if (had != null) s.today.putAll(had);
+    }
+
+    /** Puts one finished day in the history: the TV total and the top apps of at least a minute; keeps the newest days. */
+    private static void archive(State s, String day, Map<String, Long> counters) {
+        Long tv = counters.get(TV);
+        List<Map.Entry<String, Long>> apps = new ArrayList<>();
+        for (Map.Entry<String, Long> e : counters.entrySet()) {
+            if (!TV.equals(e.getKey()) && e.getValue() >= 60_000L) apps.add(e);
+        }
+        Collections.sort(apps, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+        Map<String, Long> kept = new LinkedHashMap<>();
+        if (tv != null && tv > 0) kept.put(TV, tv);
+        for (int i = 0; i < apps.size() && i < HISTORY_APPS; i++) kept.put(apps.get(i).getKey(), apps.get(i).getValue());
+        if (kept.isEmpty()) return;
+        Map<String, Long> old = s.history.get(day);
+        if (old != null) {   // the same date twice (the clock went back and forth): the larger counts, they overlap
+            for (Map.Entry<String, Long> e : old.entrySet()) {
+                Long v = kept.get(e.getKey());
+                if (v == null || v < e.getValue()) kept.put(e.getKey(), e.getValue());
+            }
+        }
+        s.history.put(day, kept);
+        while (s.history.size() > HISTORY_DAYS) {   // drop the oldest date, whatever the order they came in
+            String oldest = null;
+            for (String k : s.history.keySet()) if (oldest == null || k.compareTo(oldest) < 0) oldest = k;
+            s.history.remove(oldest);
+        }
+    }
+
+    /** One day of use: the TV's screen-on time and each app's time in front (longest first). For the overview and the phone page. */
+    static final class DayUsage {
+        final LocalDate date;
+        final long tvMs;
+        final Map<String, Long> apps;
+
+        DayUsage(LocalDate date, long tvMs, Map<String, Long> apps) {
+            this.date = date;
+            this.tvMs = tvMs;
+            this.apps = apps;
+        }
+
+        LocalDate getDate() {
+            return date;
+        }
+
+        long getTvMs() {
+            return tvMs;
+        }
+
+        Map<String, Long> getApps() {
+            return apps;
+        }
+    }
+
+    /** Did the TV go over its daily limit that day? (False without a limit. The limit now is used, not the one then.) */
+    static boolean overLimit(Rules r, DayUsage d) {
+        return r.tvDailyMin != null && r.tvDailyMin > 0 && d.tvMs >= r.tvDailyMin * 60_000L;
+    }
+
+    /**
+     * Today first, then back {@code days} in all (at most {@link #HISTORY_DAYS}); a day nobody used the TV has 0 and no apps.
+     * The counters of the stored day count even if no tick has moved them to the history yet.
+     */
+    static List<DayUsage> usageDays(State s, LocalDate today, int days) {
+        Map<String, Map<String, Long>> all = new LinkedHashMap<>(s.history);
+        if (!s.day.isEmpty() && !s.today.isEmpty()) all.put(s.day, new LinkedHashMap<>(s.today));
+        List<DayUsage> out = new ArrayList<>();
+        for (int i = 0; i < Math.min(days, HISTORY_DAYS); i++) {
+            LocalDate d = today.minusDays(i);
+            Map<String, Long> m = all.get(d.toString());
+            long tv = 0;
+            List<Map.Entry<String, Long>> apps = new ArrayList<>();
+            if (m != null) for (Map.Entry<String, Long> e : m.entrySet()) {
+                if (TV.equals(e.getKey())) tv = e.getValue();
+                else apps.add(e);
+            }
+            Collections.sort(apps, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+            Map<String, Long> sorted = new LinkedHashMap<>();
+            for (Map.Entry<String, Long> e : apps) sorted.put(e.getKey(), e.getValue());
+            out.add(new DayUsage(d, tv, Collections.unmodifiableMap(sorted)));
+        }
+        return out;
+    }
+
     /**
      * What TV Town itself asks before starting playback or an app of its own: only the TV scope, no per-app modes. A TV
      * break refuses it (TV Town stays open to browse, but nothing plays from it); a grant skips the windows and the day's limit.
@@ -453,10 +556,7 @@ final class ScreenTime {
      */
     static void tick(Rules r, State s, Set<String> active, Now now) {
         String day = now.local.toLocalDate().toString();
-        if (!s.day.equals(day)) {   // a new day: today's counters start at 0
-            s.day = day;
-            s.today.clear();
-        }
+        rollDay(s, day);
         long d = s.lastTick == 0 || now.elapsedMs < s.lastTick ? 0 : now.elapsedMs - s.lastTick;
         boolean asleep = d > MAX_GAP_MS;
         s.lastTick = now.elapsedMs;
@@ -784,7 +884,13 @@ final class ScreenTime {
             for (Map.Entry<String, Until> e : s.breaks.entrySet()) bs.put(untilJson(e.getKey(), e.getValue()));
             JSONObject today = new JSONObject();
             for (Map.Entry<String, Long> e : s.today.entrySet()) today.put(e.getKey(), (long) e.getValue());
-            o.put("use", use).put("breaks", bs).put("day", s.day).put("today", today);
+            JSONArray hist = new JSONArray();
+            for (Map.Entry<String, Map<String, Long>> h : s.history.entrySet()) {
+                JSONObject m = new JSONObject();
+                for (Map.Entry<String, Long> e : h.getValue().entrySet()) m.put(e.getKey(), (long) e.getValue());
+                hist.put(new JSONObject().put("d", h.getKey()).put("u", m));
+            }
+            o.put("use", use).put("breaks", bs).put("day", s.day).put("today", today).put("history", hist);
             return o;
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -833,6 +939,18 @@ final class ScreenTime {
             if (today != null) for (Iterator<String> it = today.keys(); it.hasNext(); ) {
                 String k = it.next();
                 s.today.put(k, today.optLong(k));
+            }
+            JSONArray hist = o.optJSONArray("history");
+            if (hist != null) for (int i = 0; i < hist.length(); i++) {
+                JSONObject h = hist.optJSONObject(i);
+                JSONObject u = h == null ? null : h.optJSONObject("u");
+                if (u == null || h.optString("d").isEmpty()) continue;
+                Map<String, Long> m = new LinkedHashMap<>();
+                for (Iterator<String> it = u.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    m.put(k, u.optLong(k));
+                }
+                s.history.put(h.getString("d"), m);
             }
         } catch (JSONException e) {
             android.util.Log.w("ScreenTime", "state: " + e);
@@ -977,6 +1095,11 @@ final class ScreenTime {
         }
         Collections.sort(out, (a, b) -> Long.compare(b.getValue(), a.getValue()));
         return out;
+    }
+
+    /** Today first, then the days before (up to 14): TV time and apps for each. Today is live. */
+    static synchronized List<DayUsage> usageDays(Context c, int days) {
+        return usageDays(state(c), LocalDate.now(), days);
     }
 
     /** True if the code is right. Wrong tries are counted, and after a few the answer is false for a while. */

@@ -939,5 +939,10 @@
 "2. In ntfy tap Subscribe.": "2. En ntfy toca Suscribirse.",
 "3. Turn on Instant delivery for the topic.": "3. Activa la entrega instantánea para el tema.",
 "Server: ntfy.sh": "Servidor: ntfy.sh",
-"Switch it on to see the code": "Actívalo para ver el código"
+"Switch it on to see the code": "Actívalo para ver el código",
+"Overview": "Resumen",
+"Week: TV %1$s, %2$s a day": "Semana: TV %1$s, %2$s al día",
+"Daily limit: %s": "Límite diario: %s",
+"Apps this week": "Apps esta semana",
+"over the limit": "sobre el límite"
 }
