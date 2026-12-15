@@ -67,6 +67,8 @@ final class ScreenGate implements UnlockPanel.Host {
         panel.setCodeOnly(ScreenTime.SETTINGS.equals(scope));
         panel.setScopeChoice(app, false);   // an app: only it to begin with, the whole TV is one step away
         panel.setCancelLabel(L10n.t("Back to TV Town"));
+        if (ParentPhone.ready(ctx) && !ScreenTime.SETTINGS.equals(scope)) panel.setParentAsk(scope, app ? label(scope) : L10n.t("Whole TV"));
+        else panel.setParentAsk(null, null);
         if (shown) return;
         // Opaque and full screen, like the card in TV Town but over another app; not focusable, keys come from the helper.
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -111,6 +113,11 @@ final class ScreenGate implements UnlockPanel.Host {
             ScreenTime.grant(ctx, scope, minutes);   // an app that is always on code opens only with its own grant
         }
         done(true);
+    }
+
+    @Override
+    public void onParentApproved(int minutes) {
+        done(true);   // ParentPhone has saved the grant
     }
 
     @Override

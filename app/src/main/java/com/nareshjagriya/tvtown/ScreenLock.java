@@ -101,6 +101,11 @@ final class ScreenLock {
             }
 
             @Override
+            public void onParentApproved(int minutes) {
+                done(a, action);   // ParentPhone has saved the grant
+            }
+
+            @Override
             public void onCodeOk() {
                 ScreenTime.grant(a, ScreenTime.SETTINGS, ScreenTime.SETTINGS_MINUTES);
                 done(a, action);
@@ -114,6 +119,7 @@ final class ScreenLock {
         p.setOpaque(false);
         p.setCodeOnly(settings);
         if (!wholeTv && !settings) p.setScopeChoice(true, false);
+        if (!settings && ParentPhone.ready(a)) p.setParentAsk(d.scope, wholeTv ? L10n.t("Whole TV") : name);
         p.setTexts(wholeTv ? L10n.t("The TV is locked") : String.format(L10n.t("%s is locked"), name), whenFree(a, d.nextFree));
         p.setCancelLabel(L10n.t("Back to cancel"));
         show(a, p, null);

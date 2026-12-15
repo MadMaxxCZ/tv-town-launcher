@@ -62,6 +62,8 @@ final class ScreenTimeSettings {
                 return ctx.getString(r.lockTvSettings ? R.string.on : R.string.off);
             case "st:when":
                 return ScreenTime.FREE.equals(r.whenNoWindows) ? L10n.t("Free") : L10n.t("Needs the code");
+            case "st:phone":
+                return ctx.getString(ParentPhone.enabled(ctx) ? R.string.on : R.string.off);
             case "st:helper":
                 return ctx.getString(HomeKeyService.enabled(ctx) ? R.string.setup_done : R.string.setup_todo);
             case "st:tv":
@@ -158,6 +160,9 @@ final class ScreenTimeSettings {
             case "st:sec":
                 openSecurity(s);
                 return;
+            case "st:phone":
+                host.present(ParentPhoneSettings.sheet(activity(), host.kit(), s));
+                return;
             case "st:chcode":
                 ScreenLock.setCode(activity(), false, () -> s.say(L10n.t("Code changed")));
                 return;
@@ -219,6 +224,8 @@ final class ScreenTimeSettings {
         s.add(GlassSheet.ACTION, L10n.t("Apps"), icon(WheelArt.Glyph.GRID), "st:apps");
         more(s);
         s.add(GlassSheet.ACTION, L10n.t("Security"), icon(WheelArt.Glyph.KEY), "st:sec");
+        more(s);
+        s.add(GlassSheet.ACTION, L10n.t("Parent's phone"), icon(WheelArt.Glyph.TV), "st:phone");
         more(s);
         host.present(s);
     }

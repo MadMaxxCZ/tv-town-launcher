@@ -193,15 +193,16 @@ Průběh:
 
 1. Rodič v *Čas u TV → Telefon rodiče* (za kódem) zapne funkci. TV vylosuje dvě tajná témata:
    `askTopic` (TV → telefon) a `replyTopic` (telefon → TV). Ukáže QR kód s odkazem
-   `https://ntfy.sh/<askTopic>`. Rodič ho naskenuje a v ntfy se k tématu přihlásí. Tlačítko
+   `ntfy://ntfy.sh/<askTopic>`. Rodič ho naskenuje a v ntfy se k tématu přihlásí. Tlačítko
    „Poslat zkušební notifikaci“.
-2. Dítě na zámku zvolí **„Požádat rodiče“** → vybere 15 / 30 / 60 / 120 min.
+2. Dítě na zámku stiskne **OK bez zadaného kódu** (tlačítko „OK bez kódu: požádat rodiče“) → vybere 15 / 30 / 60 / 120 min.
 3. TV pošle `POST https://ntfy.sh/<askTopic>` s textem „TV: žádost o 30 min (SmartTube)“, `Priority: high`,
    `Tags: tv` a s akcemi (hlavička `Actions`, max 3 tlačítka, všechna s `clear=true`):
    `http, Povolit 30 min, https://ntfy.sh/<replyTopic>, body=ok:<nonce>:30` ·
    `http, Jen 15 min, …, body=ok:<nonce>:15` · `http, Zamítnout, …, body=no:<nonce>`
-4. TV mezitím poslouchá `GET https://ntfy.sh/<replyTopic>/json` (stream, jen dokud žádost čeká, max
-   15 min). Na zámku je vidět „Čekám na rodiče… 2:31“.
+4. TV mezitím každé 3 s volá `GET https://ntfy.sh/<replyTopic>/json?poll=1&since=<čas žádosti>` (dotazování místo
+   streamu, jen dokud žádost čeká, max 15 min). Žádost se publikuje jako JSON (`POST https://ntfy.sh/`), aby fungovala
+   čeština v titulku i tlačítkách. Na zámku je vidět „Čekám na rodiče… 2:31“.
 5. Přijde `ok:<nonce>:30` → grant na 30 min → zámek zmizí. `no` → „Rodič nepovolil“. Vypršení → „Bez odpovědi“.
    Každá žádost má nový náhodný `nonce` a platí jen jednou, takže staré tlačítko z historie notifikací nic
    neudělá.
