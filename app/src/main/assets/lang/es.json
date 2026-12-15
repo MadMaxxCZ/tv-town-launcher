@@ -939,5 +939,13 @@
 "2. In ntfy tap Subscribe.": "2. En ntfy toca Suscribirse.",
 "3. Turn on Instant delivery for the topic.": "3. Activa la entrega instantánea para el tema.",
 "Server: ntfy.sh": "Servidor: ntfy.sh",
-"Switch it on to see the code": "Actívalo para ver el código"
+"Switch it on to see the code": "Actívalo para ver el código",
+"Set up from phone": "Configurar desde el teléfono",
+"Free times, breaks and limits from the parent's phone.": "Horarios libres, descansos y límites desde el teléfono de los padres.",
+"2. Save the page to the phone's home screen.": "2. Guarda la página en la pantalla de inicio del teléfono.",
+"3. Children can't see it. The code protects it.": "3. Los niños no la ven. La protege el código.",
+"Same Wi-Fi as the TV.": "La misma Wi-Fi que la TV.",
+"The phone remote is switched off, so this page won't work.": "El mando del teléfono está apagado, así que la página no funcionará.",
+"Switch it on in Phone remote.": "Actívalo en Mando del teléfono.",
+"No network": "Sin red"
 }

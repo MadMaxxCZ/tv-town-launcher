@@ -243,6 +243,9 @@ final class ScreenTimeSettings {
             case "st:phone":
                 host.present(ParentPhoneSettings.sheet(activity(), host.kit(), s));
                 return;
+            case "st:web":
+                host.present(ParentWebSettings.sheet(activity(), host.kit(), s));
+                return;
             case "st:chcode":
                 ScreenLock.setCode(activity(), false, () -> s.say(L10n.t("Code changed")));
                 return;
@@ -311,6 +314,8 @@ final class ScreenTimeSettings {
         s.add(GlassSheet.ACTION, L10n.t("Security"), icon(WheelArt.Glyph.KEY), "st:sec");
         more(s);
         s.add(GlassSheet.ACTION, L10n.t("Parent's phone"), icon(WheelArt.Glyph.TV), "st:phone");
+        more(s);
+        s.add(GlassSheet.ACTION, L10n.t("Set up from phone"), icon(WheelArt.Glyph.TV), "st:web");
         more(s);
         host.present(s);
     }

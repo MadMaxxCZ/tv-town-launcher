@@ -1,0 +1,266 @@
+<!doctype html><html lang=en data-theme=dark><head><meta charset=utf-8><title>Screen time</title>
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer>
+<meta name=apple-mobile-web-app-capable content=yes><meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-status-bar-style content=black-translucent><meta name=apple-mobile-web-app-title content="Screen time">
+<meta name=theme-color content=#0b0a14><link rel=apple-touch-icon href="/%KEY%/icon.png?v=2"><link rel=manifest href="/%KEY%/p/manifest.json">
+<style>
+:root{--ink:#fff;--mute:#ffffff99;--soft:#ffffffd9;--grad:linear-gradient(135deg,#7c5cff,#ff3c8a);--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
+html,body{min-height:100%;color:var(--ink);font:15px/1.35 -apple-system,system-ui,Roboto,sans-serif;background:#0b0a14}
+body{padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 30px);max-width:560px;margin:0 auto}
+.sky{position:fixed;inset:-20%;z-index:-1;filter:blur(60px);opacity:.7}
+.sky i{position:absolute;border-radius:50%}
+.sky i:nth-child(1){width:60%;height:45%;left:-5%;top:0;background:#6d4aff}
+.sky i:nth-child(2){width:55%;height:40%;right:-5%;top:30%;background:#ff3c8a;opacity:.6}
+.sky i:nth-child(3){width:60%;height:40%;left:15%;bottom:0;background:#14b8a6;opacity:.45}
+button,input,select{font:inherit;color:inherit;touch-action:manipulation}
+button{border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none}
+.glass{background:linear-gradient(180deg,#ffffff1f,#ffffff0a);border:1px solid #ffffff24;box-shadow:inset 0 1px 0 #ffffff2e,0 8px 24px #00000033;-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+.card{border-radius:20px;padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;font-weight:800}h2{font-size:16px;font-weight:700}
+.mute{color:var(--mute);font-size:13px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.hd button{color:var(--mute);font-size:13px;padding:6px}
+.btn{height:44px;border-radius:14px;padding:0 14px;font-weight:700;font-size:14px;background:#ffffff1f;display:inline-flex;align-items:center;justify-content:center}
+.btn:active,.btn.on{background:var(--grad)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1 1 40%}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.sw{width:50px;height:30px;border-radius:15px;background:#ffffff33;position:relative;flex:none;transition:background .2s}
+.sw:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:#30a46c}.sw.on:after{transform:translateX(20px)}
+select,input[type=time]{height:40px;border-radius:12px;border:1px solid #ffffff2e;background:#ffffff14;padding:0 10px;color:#fff;font-size:15px;color-scheme:dark}
+select option{color:#000}
+.days{display:flex;gap:4px}.days button{flex:1;height:36px;border-radius:10px;background:#ffffff14;font-size:12px;font-weight:700;color:var(--mute)}.days button.on{background:var(--grad);color:#fff}
+.win{border-radius:14px;background:#ffffff0d;padding:10px;display:flex;flex-direction:column;gap:8px}
+.win .tm{display:flex;align-items:center;gap:8px}.win .x{margin-left:auto;color:#ff8a80;font-weight:700;padding:8px}
+.pre{display:flex;gap:6px;flex-wrap:wrap}.pre button{height:28px;padding:0 10px;border-radius:999px;background:#ffffff14;font-size:12px;color:var(--soft)}
+.seg{display:flex;padding:3px;border-radius:12px;background:#ffffff14}.seg button{flex:1;height:36px;border-radius:9px;color:var(--mute);font-weight:600;font-size:13px}.seg button.on{background:var(--grad);color:#fff}
+.app{border-radius:14px;background:#ffffff0d;padding:10px;display:flex;flex-direction:column;gap:10px}
+.app .top{display:flex;align-items:center;gap:10px}.app img{width:36px;height:36px;border-radius:9px;object-fit:contain;background:#ffffff14}.app .nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{display:flex;flex-direction:column;gap:10px;border-top:1px solid #ffffff1f;padding-top:10px}
+.big{font-size:19px;font-weight:800}
+.ok{color:#5be39a}.no{color:#ff8a80}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translate(-50%,20px);opacity:0;padding:10px 18px;border-radius:999px;background:#000000cc;font-size:14px;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+/* the code screen: only dots, never the arrows */
+#login{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:6vh}
+#dots{display:flex;gap:12px;height:20px}#dots i{width:16px;height:16px;border-radius:50%;background:var(--grad)}
+#msg{min-height:20px;font-size:14px;color:#ff8a80;text-align:center}
+.pad{display:grid;grid-template-columns:repeat(3,84px);grid-template-rows:repeat(3,84px);gap:10px}
+.pad button{border-radius:22px;font-size:30px;font-weight:700}
+.pad .u{grid-area:1/2}.pad .l{grid-area:2/1}.pad .o{grid-area:2/2;background:var(--grad);font-size:20px}.pad .r{grid-area:2/3}.pad .d{grid-area:3/2}.pad .c{grid-area:3/3;font-size:15px;color:var(--mute)}
+.pad button:active{background:var(--grad)}
+[hidden]{display:none!important}
+</style></head><body>
+<div class=sky><i></i><i></i><i></i></div>
+<div id=login hidden>
+ <h1 id=lt></h1>
+ <div id=dots></div>
+ <div id=msg></div>
+ <div class=pad>
+  <button class="glass u" data-k=U>&#8593;</button><button class="glass l" data-k=L>&#8592;</button><button class="glass o" id=go></button>
+  <button class="glass r" data-k=R>&#8594;</button><button class="glass d" data-k=D>&#8595;</button><button class="glass c" id=cl></button>
+ </div>
+</div>
+<div id=app hidden>
+ <div class=hd><h1 id=at></h1><button id=out></button></div>
+ <div class="card glass" id=status></div>
+ <div class="card glass" id=quick></div>
+ <div class="card glass" id=tvc></div>
+ <div class="card glass" id=appsc></div>
+ <div class="card glass" id=sec></div>
+</div>
+<div id=toast></div>
+<script>
+(function(){
+var KEY='%KEY%',tvLang='%LANG%',nl=(navigator.language||'en').slice(0,2),LANG=(tvLang==='cs'||(tvLang!=='en'&&tvLang!=='es'&&nl==='cs'))?'cs':'en';
+var CS={'Screen time':'Čas u TV','Enter the code':'Zadej kód','OK':'OK','Clear':'Smazat','Wrong code':'Špatný kód','Try again in ':'Zkus to znovu za ','Could not reach the TV':'TV neodpovídá',
+'Log out':'Odhlásit','Now':'Teď','The lock is off':'Zámek je vypnutý','The TV is free now':'TV je teď volná','The TV is locked now':'TV je teď zamčená','Unlocked for another ':'Odemčeno ještě ',
+'Break, ':'Přestávka, zbývá ','The daily limit is used up':'Denní limit je vyčerpán','Next free time: ':'Další volno: ','Today: ':'Dnes: ','Nothing used yet today':'Dnes zatím nic',
+'TV':'TV','Unlock the TV':'Odemknout TV','Unlock for ':'Odemknout na ',' min':' min','until the end of the day':'do konce dne','Cancel the unlock':'Zrušit odemčení','Unlocked':'Odemčeno',
+'Lock is on':'Zámek je zapnutý','Lock the TV settings':'Zamknout nastavení TV','Whole TV: free windows':'Celá TV: volná okna','Add a window':'Přidat okno','No windows':'Žádná okna',
+'Outside the windows':'Mimo okna','The TV is free':'TV je volná','Needs the code':'Chce kód','Break':'Přestávka','Daily limit':'Denní limit','Off':'Vypnuto','Every ':'Po ',' of use':' používání',
+'rest ':'odpočinek ','Apps':'Aplikace','Like the whole TV':'Jako celá TV','Always free':'Vždy volná','Always needs the code':'Vždy na kód','Own schedule':'Vlastní rozvrh',
+'Every day':'Každý den','Weekdays':'Po–Pá','Weekend':'So–Ne','From':'Od','To':'do','Saved':'Uloženo','Could not save':'Nešlo uložit','Delete':'Smazat','over midnight':'přes půlnoc','whole day':'celý den',
+'Change the code or recovery on the TV only.':'Kód a záchranný kód se mění jen na TV.','Pick at least one day':'Vyber aspoň jeden den',' h':' h','Mo':'Po','Tu':'Út','We':'St','Th':'Čt','Fr':'Pá','Sa':'So','Su':'Ne','Security':'Zabezpečení'};
+function T(s){return LANG==='cs'&&CS[s]!==undefined?CS[s]:s}
+document.documentElement.lang=LANG;document.title=T('Screen time');
+function $(i){return document.getElementById(i)}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+var token='';try{token=sessionStorage.getItem('st-t')||''}catch(e){}
+var D=null,code='',cool=0,coolTimer=0,pending={},timer=0,poll=0;
+
+function toast(s){var t=$('toast');t.textContent=s;t.className='on';clearTimeout(toast.h);toast.h=setTimeout(function(){t.className=''},1600)}
+function fmtMin(m){m=Math.round(m);var h=Math.floor(m/60),r=m%60;return h?h+T(' h')+(r?' '+r+T(' min'):''):m+T(' min')}
+function fmtMs(ms){return fmtMin(ms/60000)}
+function clock(m){return (m<600?'0':'')+Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+var DAYS=['Mo','Tu','We','Th','Fr','Sa','Su'];
+
+/* ---- calls ---- */
+function api(action,body){
+ var b=Object.assign({t:token},body||{});
+ return fetch('/'+KEY+'/p/'+action,{method:'POST',body:JSON.stringify(b),cache:'no-store'}).then(function(r){
+  if(r.status===401){toLogin();throw 0}
+  return r.json().then(function(j){if(!r.ok)throw j;return j})
+ })
+}
+
+/* ---- the code screen ---- */
+function dots(){var d=$('dots');d.textContent='';for(var i=0;i<code.length;i++)d.appendChild(el('i'))}
+function say(s){$('msg').textContent=s||''}
+function toLogin(){token='';try{sessionStorage.removeItem('st-t')}catch(e){};code='';dots();clearInterval(poll);$('app').hidden=true;$('login').hidden=false;say('')}
+function tick(){
+ var left=Math.ceil((cool-Date.now())/1000);
+ if(left<=0){clearInterval(coolTimer);say('');return}
+ say(T('Try again in ')+Math.floor(left/60)+':'+('0'+left%60).slice(-2))
+}
+function startCool(ms){cool=Date.now()+ms;clearInterval(coolTimer);tick();coolTimer=setInterval(tick,500)}
+function submit(){
+ if(Date.now()<cool||code.length<4)return;
+ var c=code;code='';dots();
+ fetch('/'+KEY+'/p/login',{method:'POST',body:JSON.stringify({code:c}),cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+  if(j.ok){token=j.t;try{sessionStorage.setItem('st-t',token)}catch(e){};say('');start()}
+  else if(j.wait>0)startCool(j.wait);else say(T('Wrong code'))
+ }).catch(function(){say(T('Could not reach the TV'))})
+}
+document.querySelectorAll('.pad [data-k]').forEach(function(b){b.onclick=function(){if(code.length<8){code+=b.dataset.k;dots();say('')}}});
+$('go').onclick=submit;$('cl').onclick=function(){code='';dots();say('')};
+$('lt').textContent=T('Enter the code');$('go').textContent=T('OK');$('cl').textContent=T('Clear');
+$('at').textContent=T('Screen time');$('out').textContent=T('Log out');
+$('out').onclick=function(){api('logout').catch(function(){});toLogin()};
+
+/* ---- saving: changes of a moment go in one call ---- */
+function save(patch){
+ for(var k in patch){
+  if(k==='apps'){pending.apps=pending.apps||{};for(var p in patch.apps)pending.apps[p]=patch.apps[p]}
+  else pending[k]=patch[k]
+ }
+ clearTimeout(timer);timer=setTimeout(function(){
+  var p=pending;pending={};
+  api('rules',p).then(function(j){toast(T('Saved'));D.status=j.status;D.usage=j.usage;drawStatus()}).catch(function(e){if(e!==0){toast(T('Could not save'));refresh()}})
+ },350)
+}
+
+/* ---- pieces ---- */
+function sw(on,fn){var b=el('button','sw'+(on?' on':''));b.onclick=function(){on=!on;b.className='sw'+(on?' on':'');fn(on)};return b}
+function line(label,right){var l=el('div','line');l.appendChild(el('span','',label));if(right)l.appendChild(right);return l}
+function sel(opts,val,fn){
+ var s=document.createElement('select'),seen=false;
+ opts.forEach(function(o){if(o[0]===val)seen=true});
+ if(!seen&&val!==null)opts=opts.concat([[val,fmtMin(val)]]).sort(function(a,b){return (a[0]||0)-(b[0]||0)});
+ opts.forEach(function(o){var op=document.createElement('option');op.value=o[0]===null?'':o[0];op.textContent=o[1];if(o[0]===val)op.selected=true;s.appendChild(op)});
+ s.onchange=function(){fn(s.value===''?null:+s.value)};return s
+}
+function mins(a){return a.map(function(m){return [m,fmtMin(m)]})}
+var EVERY=[[null,T('Off')]].concat(mins([15,30,45,60,90,120,180])),LEN=mins([5,10,15,20,30,45,60]),LIM=[[null,T('Off')]].concat(mins([30,60,90,120,150,180,240,300]));
+function tm(v){var p=v.split(':');return (+p[0])*60+(+p[1])}
+
+/* free windows: days, presets, from/to */
+function windows(list,change){
+ var box=el('div','');box.style.cssText='display:flex;flex-direction:column;gap:8px';
+ function draw(){
+  box.textContent='';
+  if(!list.length)box.appendChild(el('div','mute',T('No windows')));
+  list.forEach(function(w,i){
+   var c=el('div','win'),ds=el('div','days');
+   DAYS.forEach(function(d,n){var b=el('button',(w.days>>n&1)?'on':'',T(d));b.onclick=function(){var nd=w.days^(1<<n);if(!nd){toast(T('Pick at least one day'));return}w.days=nd;draw();change(list)};ds.appendChild(b)});
+   var pr=el('div','pre');[['Every day',127],['Weekdays',31],['Weekend',96]].forEach(function(p){var b=el('button','',T(p[0]));b.onclick=function(){w.days=p[1];draw();change(list)};pr.appendChild(b)});
+   var t=el('div','tm'),f=document.createElement('input'),to=document.createElement('input');
+   f.type=to.type='time';f.value=clock(w.from);to.value=clock(w.to);
+   f.onchange=function(){if(f.value){w.from=tm(f.value);draw();change(list)}};to.onchange=function(){if(to.value){w.to=tm(to.value);draw();change(list)}};
+   var x=el('button','x',T('Delete'));x.onclick=function(){list.splice(i,1);draw();change(list)};
+   t.appendChild(el('span','mute',T('From')));t.appendChild(f);t.appendChild(el('span','mute',T('To')));t.appendChild(to);t.appendChild(x);
+   c.appendChild(ds);c.appendChild(pr);c.appendChild(t);
+   if(w.from===w.to)c.appendChild(el('div','mute',T('whole day')));else if(w.to<w.from)c.appendChild(el('div','mute',T('over midnight')));
+   box.appendChild(c)
+  });
+  var add=el('button','btn','+ '+T('Add a window'));add.onclick=function(){list.push({days:127,from:16*60,to:20*60});draw();change(list)};box.appendChild(add)
+ }
+ draw();return box
+}
+
+function brkLim(brk,daily,set){
+ var box=el('div','');box.style.cssText='display:flex;flex-direction:column;gap:10px';
+ function draw(){
+  box.textContent='';
+  box.appendChild(line(T('Break'),sel(EVERY,brk?brk.every:null,function(v){brk=v?{every:v,length:brk?brk.length:10}:null;set(brk,daily);draw()})));
+  if(brk)box.appendChild(line(T('rest '),sel(LEN,brk.length,function(v){brk={every:brk.every,length:v};set(brk,daily)})));
+  box.appendChild(line(T('Daily limit'),sel(LIM,daily,function(v){daily=v;set(brk,daily)})))
+ }
+ draw();return box
+}
+
+/* ---- screens ---- */
+function drawStatus(){
+ var s=D.status,c=$('status');c.textContent='';
+ c.appendChild(el('h2','',T('Now')));
+ var txt,cls='';
+ if(!D.rules.enabled||!D.featureOn){txt=T('The lock is off')}
+ else if(s.state==='break'){txt=T('Break, ')+fmtMs(s.breakLeftMs);cls='no'}
+ else if(s.state==='limit'){txt=T('The daily limit is used up');cls='no'}
+ else if(s.state==='locked'){txt=T('The TV is locked now');cls='no'}
+ else {txt=T('The TV is free now');cls='ok'}
+ c.appendChild(el('div','big '+cls,txt));
+ if(s.grantMin>0&&D.rules.enabled)c.appendChild(el('div','',T('Unlocked for another ')+fmtMin(s.grantMin)+(s.grantScope&&s.grantScope!=='tv'?' ('+(D.apps.filter(function(a){return a.id===s.grantScope}).map(function(a){return a.label})[0]||s.grantScope)+')':'')));
+ if(s.state==='locked'&&s.nextFree){var d=new Date(s.nextFree);if(!isNaN(d)){var wd=T(DAYS[(d.getDay()+6)%7]);c.appendChild(el('div','mute',T('Next free time: ')+wd+' '+clock(d.getHours()*60+d.getMinutes())))}}
+ var u=D.usage.map(function(x){return (x.scope==='tv'?T('TV'):x.label)+' '+fmtMs(x.ms)});
+ c.appendChild(el('div','mute',u.length?T('Today: ')+u.join(' · '):T('Nothing used yet today')))
+}
+function drawQuick(){
+ var c=$('quick');c.textContent='';
+ c.appendChild(el('h2','',T('Unlock the TV')));
+ var r=el('div','row');
+ [15,30,60,120].forEach(function(m){var b=el('button','btn',T('Unlock for ')+m+T(' min'));b.onclick=function(){grant(m)};r.appendChild(b)});
+ var e=el('button','btn',T('Unlock the TV')+' '+T('until the end of the day'));e.style.flex='1 1 100%';e.onclick=function(){grant(-1)};r.appendChild(e);
+ var x=el('button','btn',T('Cancel the unlock'));x.style.flex='1 1 100%';x.onclick=function(){api('clear').then(function(j){D.status=j.status;D.usage=j.usage;drawStatus();toast(T('Saved'))}).catch(function(){})};r.appendChild(x);
+ c.appendChild(r);
+ c.appendChild(line(T('Lock is on'),sw(D.rules.enabled,function(v){D.rules.enabled=v;save({enabled:v})})))
+}
+function grant(m){api('grant',{minutes:m}).then(function(j){D.status=j.status;D.usage=j.usage;drawStatus();toast(T('Unlocked'))}).catch(function(e){if(e!==0)toast(T('Could not save'))})}
+function drawTv(){
+ var c=$('tvc'),R=D.rules;c.textContent='';
+ c.appendChild(el('h2','',T('Whole TV: free windows')));
+ c.appendChild(windows(R.tvWindows,function(l){R.tvWindows=l;save({tvWindows:l})}));
+ var s=el('div','seg');[['free','The TV is free'],['locked','Needs the code']].forEach(function(o){var b=el('button',R.whenNoWindows===o[0]?'on':'',T(o[1]));b.onclick=function(){R.whenNoWindows=o[0];save({whenNoWindows:o[0]});drawTv()};s.appendChild(b)});
+ c.appendChild(line(T('Outside the windows')));c.appendChild(s);
+ c.appendChild(brkLim(R.tvBreak,R.tvDaily,function(b,d){R.tvBreak=b;R.tvDaily=d;save({tvBreak:b,tvDaily:d})}))
+}
+function drawApps(){
+ var c=$('appsc'),R=D.rules;c.textContent='';
+ c.appendChild(el('h2','',T('Apps')));
+ D.apps.forEach(function(a){
+  var rule=R.apps[a.id]||{mode:'inherit',windows:[],break:null,daily:null},box=el('div','app'),top=el('div','top'),im=document.createElement('img');
+  im.src='/'+KEY+'/appicon/'+encodeURIComponent(a.id);im.alt='';im.onerror=function(){im.style.visibility='hidden'};
+  top.appendChild(im);top.appendChild(el('div','nm',a.label));
+  var m=document.createElement('select');
+  [['inherit','Like the whole TV'],['free','Always free'],['code','Always needs the code'],['schedule','Own schedule']].forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=T(o[1]);if(rule.mode===o[0])op.selected=true;m.appendChild(op)});
+  m.style.maxWidth='46%';
+  m.onchange=function(){rule={mode:m.value,windows:rule.windows||[],break:rule.break,daily:rule.daily};R.apps[a.id]=rule;pushApp(a.id,rule);drawApps()};
+  top.appendChild(m);box.appendChild(top);
+  if(rule.mode==='schedule'){
+   var sub=el('div','sub');
+   sub.appendChild(windows(rule.windows,function(l){rule.windows=l;R.apps[a.id]=rule;pushApp(a.id,rule)}));
+   sub.appendChild(brkLim(rule.break,rule.daily,function(b,d){rule.break=b;rule.daily=d;R.apps[a.id]=rule;pushApp(a.id,rule)}));
+   box.appendChild(sub)
+  }
+  c.appendChild(box)
+ })
+}
+function pushApp(id,r){var o={};o[id]={mode:r.mode,windows:r.windows,break:r.break,daily:r.daily};save({apps:o})}
+function drawSec(){
+ var c=$('sec');c.textContent='';
+ c.appendChild(el('h2','',T('Security')));
+ c.appendChild(line(T('Lock the TV settings'),sw(D.rules.lockTvSettings,function(v){D.rules.lockTvSettings=v;save({lockTvSettings:v})})));
+ c.appendChild(el('div','mute',T('Change the code or recovery on the TV only.')))
+}
+function draw(){drawStatus();drawQuick();drawTv();drawApps();drawSec()}
+function refresh(){return api('data').then(function(j){D=j;draw()})}
+function start(){
+ $('login').hidden=true;$('app').hidden=false;
+ refresh().then(function(){clearInterval(poll);poll=setInterval(function(){if(document.hidden||timer)return;api('data').then(function(j){D.status=j.status;D.usage=j.usage;D.apps=j.apps;drawStatus()}).catch(function(){})},15000)}).catch(function(e){if(e!==0)say(T('Could not reach the TV'))})
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&token&&!$('app').hidden&&!timer)api('data').then(function(j){D.status=j.status;D.usage=j.usage;drawStatus()}).catch(function(){})});
+if(token)start();else toLogin();
+})();
+</script></body></html>

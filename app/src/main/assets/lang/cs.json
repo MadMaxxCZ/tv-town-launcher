@@ -979,5 +979,13 @@
 "2. In ntfy tap Subscribe.": "2. V ntfy ťukni na Přihlásit k odběru.",
 "3. Turn on Instant delivery for the topic.": "3. U tématu zapni Okamžité doručení.",
 "Server: ntfy.sh": "Server: ntfy.sh",
-"Switch it on to see the code": "Zapni to a uvidíš kód"
+"Switch it on to see the code": "Zapni to a uvidíš kód",
+"Set up from phone": "Nastavit z telefonu",
+"Free times, breaks and limits from the parent's phone.": "Volné časy, přestávky a limity z telefonu rodiče.",
+"2. Save the page to the phone's home screen.": "2. Ulož si stránku na plochu telefonu.",
+"3. Children can't see it. The code protects it.": "3. Děti ji neuvidí, chrání ji kód.",
+"Same Wi-Fi as the TV.": "Stejná Wi-Fi jako TV.",
+"The phone remote is switched off, so this page won't work.": "Telefonní ovladač je vypnutý, takže stránka nepůjde.",
+"Switch it on in Phone remote.": "Zapni ho v Telefonním ovladači.",
+"No network": "Bez sítě"
 }

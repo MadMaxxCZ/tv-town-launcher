@@ -144,7 +144,8 @@ final class PhoneRemote {
         return out;
     }
 
-    static String apps(Context c) throws Exception {
+    /** The apps of the TV's home row as {package, label}, by label, without TV Town itself. */
+    static List<String[]> appList(Context c) {
         PackageManager pm = c.getPackageManager();
         List<String[]> list = new ArrayList<>();
         for (ResolveInfo r : tvApps(c)) {
@@ -152,8 +153,12 @@ final class PhoneRemote {
             if (!pkg.equals(c.getPackageName())) list.add(new String[]{pkg, String.valueOf(r.loadLabel(pm))});
         }
         Collections.sort(list, (x, y) -> x[1].compareToIgnoreCase(y[1]));
+        return list;
+    }
+
+    static String apps(Context c) throws Exception {
         JSONArray a = new JSONArray();
-        for (String[] x : list) a.put(new JSONObject().put("id", x[0]).put("label", x[1]).put("icon", true));
+        for (String[] x : appList(c)) a.put(new JSONObject().put("id", x[0]).put("label", x[1]).put("icon", true));
         return a.toString();
     }
 
