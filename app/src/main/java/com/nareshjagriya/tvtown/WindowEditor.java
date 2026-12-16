@@ -34,6 +34,9 @@ final class WindowEditor extends TvCard {
 
     private int days, from, to;
     private int mode = SUMMARY, line = L_DAYS, col;
+    private boolean typing, onType;   // the time page: typing digits on a keypad; the "Type the time" pill has the focus
+    private final StringBuilder typed = new StringBuilder();
+    private int keyRow = 3, keyCol = 2;
     private int dRow, dCol;   // the days page: row 0 = the seven days, 1 = the presets, 2 = Done
     private long shakeAt;
     private String message = "";
@@ -80,7 +83,7 @@ final class WindowEditor extends TvCard {
         int kc = e.getKeyCode();
         if (isVolume(kc)) return false;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-        boolean wheel = (mode == FROM || mode == TO) && (kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN);
+        boolean wheel = (mode == FROM || mode == TO) && !typing && !onType && (kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN);
         if (e.getRepeatCount() > 0 && !wheel) return true;   // only the wheels keep turning when held
         message = "";
         boolean ok = isOk(kc), back = isBack(kc);
@@ -116,6 +119,8 @@ final class WindowEditor extends TvCard {
             } else if (line == L_FROM || line == L_TO) {
                 mode = line == L_FROM ? FROM : TO;
                 spinner.set(line == L_FROM ? from : to);
+                typing = false;
+                onType = false;
             } else {
                 // Save, Delete (only for a window that exists), Cancel
                 int which = col == 0 ? 0 : col == buttons() - 1 ? 2 : 1;
@@ -150,8 +155,88 @@ final class WindowEditor extends TvCard {
         }
     }
 
+    /** "530" is 5:30, "1530" is 15:30, "7" and "17" are whole hours. -1 when it is not a time. */
+    private int typedTime() {
+        String t = typed.toString();
+        if (t.isEmpty()) return -1;
+        int h, m;
+        if (t.length() <= 2) {
+            h = Integer.parseInt(t);
+            m = 0;
+        } else {
+            h = Integer.parseInt(t.substring(0, t.length() - 2));
+            m = Integer.parseInt(t.substring(t.length() - 2));
+        }
+        return h > 23 || m > 59 ? -1 : h * 60 + m;
+    }
+
+    private int keyAt(int row, int col) {
+        int n = row * 3 + col + 1;
+        return n <= 9 ? n : n == 10 ? 10 : n == 11 ? 0 : 11;   // 10 deletes, 11 is OK
+    }
+
+    private void typeDigit(int d) {
+        if (typed.length() < 4) typed.append(d);
+        keyRow = 3;
+        keyCol = 2;
+    }
+
+    private void typingKey(int kc, boolean ok, boolean back) {
+        if (back) {
+            typing = false;
+        } else if (digit(kc) >= 0) {
+            typeDigit(digit(kc));
+        } else if (kc == KeyEvent.KEYCODE_DEL || kc == KeyEvent.KEYCODE_FORWARD_DEL) {
+            if (typed.length() > 0) typed.setLength(typed.length() - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_UP) {
+            keyRow = Math.max(0, keyRow - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+            keyRow = Math.min(3, keyRow + 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) {
+            keyCol = Math.max(0, keyCol - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            keyCol = Math.min(2, keyCol + 1);
+        } else if (ok) {
+            int key = keyAt(keyRow, keyCol);
+            if (key == 10) {
+                if (typed.length() > 0) typed.setLength(typed.length() - 1);
+            } else if (key == 11) {
+                int t = typedTime();
+                if (t < 0) shakeAt = SystemClock.uptimeMillis();
+                else {
+                    if (mode == FROM) from = t;
+                    else to = t;
+                    typing = false;
+                    mode = SUMMARY;
+                }
+            } else typeDigit(key);
+        }
+    }
+
     private void timeKey(KeyEvent e, boolean ok, boolean back) {
-        if (back) mode = SUMMARY;   // leaves the time as it was
+        int kc = e.getKeyCode();
+        if (typing) {
+            typingKey(kc, ok, back);
+            return;
+        }
+        if (digit(kc) >= 0) {   // number keys start typing right away
+            typed.setLength(0);
+            typing = true;
+            typeDigit(digit(kc));
+            return;
+        }
+        if (onType && kc == KeyEvent.KEYCODE_DPAD_UP) {
+            onType = false;
+        } else if (!onType && kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+            onType = true;
+        } else if (onType && ok) {
+            typed.setLength(0);
+            keyRow = 0;
+            keyCol = 0;
+            typing = true;
+        } else if (onType && !back) {
+            // the pill is the only thing down there
+        } else if (back) mode = SUMMARY;   // leaves the time as it was
         else if (ok) {
             if (mode == FROM) from = spinner.total();
             else to = spinner.total();
@@ -246,10 +331,41 @@ final class WindowEditor extends TvCard {
     }
 
     private void drawTime(Canvas c, RectF card, float cx) {
+        if (typing) {
+            drawTyping(c, card, cx);
+            return;
+        }
         c.drawText(mode == FROM ? L10n.t("From what time?") : L10n.t("Until what time?"), cx, card.top + 96 * k, head);
         c.drawText(L10n.t("Hours and minutes"), cx, card.top + 148 * k, mid);
-        spinner.draw(this, c, cx, card.top + 365 * k);
-        tile(c, new RectF(cx - 190 * k, card.top + 540 * k, cx + 190 * k, card.top + 604 * k), L10n.t("OK to continue"), true, false, big, true);
+        spinner.draw(this, c, cx, card.top + 322 * k);
+        tile(c, new RectF(cx - 190 * k, card.top + 515 * k, cx + 190 * k, card.top + 577 * k), L10n.t("OK to continue"), !onType, false, big, true);
+        tile(c, new RectF(cx - 190 * k, card.top + 593 * k, cx + 190 * k, card.top + 651 * k), L10n.t("Type the time"), onType, false, big, true);
         hint(c, card, L10n.t("Up and down turn the number, left and right switch"));
+    }
+
+    private void drawTyping(Canvas c, RectF card, float cx) {
+        c.drawText(mode == FROM ? L10n.t("From what time?") : L10n.t("Until what time?"), cx, card.top + 80 * k, head);
+        int t = typedTime();
+        c.drawText(typed.length() == 0 ? L10n.t("Type it like 530 for 5:30") : t < 0 ? L10n.t("That is not a time") : time(t), cx, card.top + 132 * k, mid);
+        RectF box = new RectF(cx - 230 * k, card.top + 150 * k, cx + 230 * k, card.top + 262 * k);
+        long since = SystemClock.uptimeMillis() - shakeAt;
+        if (shakeAt != 0 && since < 420) {
+            box.offset((float) (Math.sin(since / 35.0) * 16 * k * (1 - since / 420.0)), 0);
+            postInvalidateOnAnimation();
+        }
+        shape.setStyle(android.graphics.Paint.Style.FILL);
+        shape.setColor(0x1FFFFFFF);
+        c.drawRoundRect(box, 28 * k, 28 * k, shape);
+        c.drawText(typed.length() == 0 ? "_" : typed.toString(), box.centerX(), centreY(num, box.centerY()), num);
+        float kw = 150 * k, kh = 70 * k, gap = 12 * k, x0 = cx - (3 * kw + 2 * gap) / 2f, y0 = card.top + 282 * k;
+        for (int r = 0; r < 4; r++) {
+            for (int col = 0; col < 3; col++) {
+                int key = keyAt(r, col);
+                String label = key == 10 ? "⌫" : key == 11 ? "OK" : String.valueOf(key);
+                float x = x0 + col * (kw + gap), y = y0 + r * (kh + gap);
+                tile(c, new RectF(x, y, x + kw, y + kh), label, keyRow == r && keyCol == col, false, big, false);
+            }
+        }
+        hint(c, card, L10n.t("Arrows and OK, or the number keys"));
     }
 }

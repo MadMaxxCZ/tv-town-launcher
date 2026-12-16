@@ -998,5 +998,8 @@
 "Use the number keys or the keypad": "Usa las teclas numéricas o el teclado",
 "At most 12 hours": "Máximo 12 horas",
 "Arrows and OK, or the number keys": "Flechas y OK, o las teclas numéricas",
-"min": "min"
+"min": "min",
+"Type the time": "Escribir la hora",
+"Type it like 530 for 5:30": "Escribe 530 para las 5:30",
+"That is not a time": "Eso no es una hora"
 }

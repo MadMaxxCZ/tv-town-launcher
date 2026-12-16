@@ -86,5 +86,9 @@ public class LockShots {
         key(w, KeyEvent.KEYCODE_DPAD_DOWN, 1);
         key(w, KeyEvent.KEYCODE_DPAD_CENTER, 1);
         Shots.save(w, "win-3-from");
+        key(w, KeyEvent.KEYCODE_5, 1);
+        key(w, KeyEvent.KEYCODE_3, 1);
+        key(w, KeyEvent.KEYCODE_0, 1);
+        Shots.save(w, "win-4-typed");
     }
 }

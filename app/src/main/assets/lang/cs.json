@@ -1038,5 +1038,8 @@
 "Use the number keys or the keypad": "Použij číselné klávesy nebo klávesnici",
 "At most 12 hours": "Nejvýše 12 hodin",
 "Arrows and OK, or the number keys": "Šipky a OK, nebo číselné klávesy",
-"min": "min"
+"min": "min",
+"Type the time": "Napsat čas",
+"Type it like 530 for 5:30": "Napiš např. 530 pro 5:30",
+"That is not a time": "To není čas"
 }
