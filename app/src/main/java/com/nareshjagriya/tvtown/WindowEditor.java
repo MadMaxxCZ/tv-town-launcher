@@ -225,10 +225,10 @@ final class WindowEditor extends TvCard {
             typeDigit(digit(kc));
             return;
         }
-        if (onType && kc == KeyEvent.KEYCODE_DPAD_UP) {
-            onType = false;
-        } else if (!onType && kc == KeyEvent.KEYCODE_DPAD_DOWN) {
-            onType = true;
+        if (onType && kc == KeyEvent.KEYCODE_DPAD_LEFT) {
+            onType = false;   // back to the minutes wheel
+        } else if (!onType && kc == KeyEvent.KEYCODE_DPAD_RIGHT && spinner.col() == 1) {
+            onType = true;    // right of the minutes wheel is the "Type the time" tile
         } else if (onType && ok) {
             typed.setLength(0);
             keyRow = 0;
@@ -339,7 +339,7 @@ final class WindowEditor extends TvCard {
         c.drawText(L10n.t("Hours and minutes"), cx, card.top + 148 * k, mid);
         spinner.draw(this, c, cx, card.top + 322 * k);
         tile(c, new RectF(cx - 190 * k, card.top + 515 * k, cx + 190 * k, card.top + 577 * k), L10n.t("OK to continue"), !onType, false, big, true);
-        tile(c, new RectF(cx - 190 * k, card.top + 593 * k, cx + 190 * k, card.top + 651 * k), L10n.t("Type the time"), onType, false, big, true);
+        tile(c, new RectF(cx + 290 * k, card.top + 270 * k, cx + 590 * k, card.top + 374 * k), L10n.t("Type the time"), onType, false, big, false);
         hint(c, card, L10n.t("Up and down turn the number, left and right switch"));
     }
 

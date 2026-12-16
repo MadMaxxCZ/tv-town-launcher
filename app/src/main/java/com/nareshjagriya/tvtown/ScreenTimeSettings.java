@@ -90,6 +90,7 @@ final class ScreenTimeSettings {
                     return minutesName((int) Math.max(1, ms / 60_000L));
                 }
                 if (tag.startsWith("st:app:")) return modeName(r.app(tag.substring(7)).mode);
+                if (tag.startsWith("st:amode:")) return modeName(r.app(tag.substring(9)).mode);
                 if (tag.startsWith("st:abe:")) return everyName(r.app(tag.substring(7)).brk);
                 if (tag.startsWith("st:abl:")) return lengthName(r.app(tag.substring(7)).brk);
                 if (tag.startsWith("st:alim:")) return limitName(r.app(tag.substring(8)).dailyMin);
@@ -187,6 +188,7 @@ final class ScreenTimeSettings {
                 return;
             default:
                 if (tag.startsWith("st:app:")) cycleApp(r, tag.substring(7), dir);
+                else if (tag.startsWith("st:amode:")) cycleApp(r, tag.substring(9), dir);
                 else if (tag.startsWith("st:abe:")) editApp(r, tag.substring(7), a -> a.brk = everyChanged(a.brk, dir));
                 else if (tag.startsWith("st:abl:")) editApp(r, tag.substring(7), a -> a.brk = lengthChanged(a.brk, dir));
                 else if (tag.startsWith("st:alim:")) editApp(r, tag.substring(8), a -> a.dailyMin = limitChanged(a.dailyMin, dir));
@@ -195,7 +197,7 @@ final class ScreenTimeSettings {
 
     private void editApp(ScreenTime.Rules r, String pkg, java.util.function.Consumer<ScreenTime.AppRule> what) {
         ScreenTime.AppRule a = r.apps.get(pkg);
-        if (a == null) a = new ScreenTime.AppRule(ScreenTime.SCHEDULE);
+        if (a == null) a = new ScreenTime.AppRule(ScreenTime.INHERIT);   // a break or a limit does not change how it follows the lock
         what.accept(a);
         r.apps.put(pkg, a);
         ScreenTime.save(ctx, r);
@@ -219,8 +221,8 @@ final class ScreenTimeSettings {
     void activate(GlassSheet s, GlassSheet.Row row) {
         String tag = String.valueOf(row.tag);
         if (row.kind == GlassSheet.VALUE) {
-            // OK on an app with its own schedule opens that schedule; on the others it changes the choice
-            if (tag.startsWith("st:app:") && ScreenTime.SCHEDULE.equals(ScreenTime.rules(ctx).app(tag.substring(7)).mode)) openApp(tag.substring(7), s, 0);
+            // OK on an app opens its page (how it follows the lock, its windows, break and limit)
+            if (tag.startsWith("st:app:")) openApp(tag.substring(7), s, 0);
             else change(s, tag, 0);
             return;
         }
@@ -417,7 +419,7 @@ final class ScreenTimeSettings {
     private void openApps(GlassSheet from) {
         GlassSheet s = sheet("Apps", WheelArt.Glyph.GRID, "stapps", from);
         s.add(GlassSheet.NOTE, L10n.t("Left and right change how an app follows the lock."), null, null);
-        s.add(GlassSheet.NOTE, L10n.t("OK on \"Own schedule\" edits its windows, break and limit."), null, null);
+        s.add(GlassSheet.NOTE, L10n.t("OK on an app opens its page: windows, break and limit."), null, null);
         List<Apps.App> list = new ArrayList<>(host.apps());
         java.util.Collections.sort(list, (a, b) -> a.label.compareToIgnoreCase(b.label));
         for (Apps.App a : list) {
@@ -439,7 +441,8 @@ final class ScreenTimeSettings {
     private void openApp(String pkg, GlassSheet from, int select) {
         ScreenTime.AppRule a = ScreenTime.rules(ctx).app(pkg);
         GlassSheet s = sheet(ScreenLock.appLabel(ctx, pkg), WheelArt.Glyph.GRID, "stapp", from);
-        s.add(GlassSheet.NOTE, L10n.t("The app needs no code inside a free window."), null, null);
+        s.add(GlassSheet.VALUE, L10n.t("How it follows the lock"), icon(WheelArt.Glyph.PLAY), "st:amode:" + pkg);
+        s.add(GlassSheet.NOTE, L10n.t("Left and right change it. Windows count only on \"Own schedule\"; the break and the limit work with any choice."), null, null);
         for (int i = 0; i < a.windows.size(); i++) {
             s.add(GlassSheet.ACTION, WindowEditor.label(a.windows.get(i)), icon(WheelArt.Glyph.PENCIL), "st:aw:" + pkg + ":" + i);
             more(s);

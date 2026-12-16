@@ -186,7 +186,7 @@ public class ParentWebTest {
         assertEquals(1, n.windows.size());
         assertEquals(120, (int) n.dailyMin);
         assertEquals(10, n.brk.lengthMin);
-        assertTrue(r.apps.get("com.x.y").windows.isEmpty());   // only its own schedule keeps windows
+        assertEquals(ScreenTime.CODE, r.apps.get("com.x.y").mode);
         ParentWeb.apply(r, json("{\"apps\":{\"com.netflix.ninja\":{\"mode\":\"inherit\"}}}"));
         assertFalse(r.apps.containsKey("com.netflix.ninja"));
         assertTrue(r.apps.containsKey("com.x.y"));

@@ -1041,5 +1041,8 @@
 "min": "min",
 "Type the time": "Napsat čas",
 "Type it like 530 for 5:30": "Napiš např. 530 pro 5:30",
-"That is not a time": "To není čas"
+"That is not a time": "To není čas",
+"How it follows the lock": "Jak se řídí zámkem",
+"Left and right change it. Windows count only on \"Own schedule\"; the break and the limit work with any choice.": "Vlevo a vpravo to změní. Okna platí jen u „Vlastní rozvrh“; přestávka a limit fungují při jakékoli volbě.",
+"OK on an app opens its page: windows, break and limit.": "OK na aplikaci otevře její stránku: okna, přestávku a limit."
 }

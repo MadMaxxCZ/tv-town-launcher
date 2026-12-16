@@ -1001,5 +1001,8 @@
 "min": "min",
 "Type the time": "Escribir la hora",
 "Type it like 530 for 5:30": "Escribe 530 para las 5:30",
-"That is not a time": "Eso no es una hora"
+"That is not a time": "Eso no es una hora",
+"How it follows the lock": "Cómo sigue el bloqueo",
+"Left and right change it. Windows count only on \"Own schedule\"; the break and the limit work with any choice.": "Izquierda y derecha lo cambian. Las ventanas solo cuentan con «Horario propio»; el descanso y el límite funcionan con cualquier opción.",
+"OK on an app opens its page: windows, break and limit.": "OK en una app abre su página: ventanas, descanso y límite."
 }

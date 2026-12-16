@@ -166,11 +166,10 @@ final class ParentWeb {
         String mode = o.optString("mode", ScreenTime.INHERIT);
         if (!(mode.equals(ScreenTime.INHERIT) || mode.equals(ScreenTime.FREE) || mode.equals(ScreenTime.CODE) || mode.equals(ScreenTime.SCHEDULE))) throw new Bad("mode");
         ScreenTime.AppRule a = new ScreenTime.AppRule(mode);
-        if (mode.equals(ScreenTime.SCHEDULE)) {   // only its own schedule uses windows, break and limit
-            a.windows = o.has("windows") ? windows(o.optJSONArray("windows")) : new ArrayList<>();
-            a.brk = brk(o.opt("break"));
-            a.dailyMin = daily(o.opt("daily"));
-        }
+        // windows count only on its own schedule; a break and a day's limit work in every mode
+        a.windows = o.has("windows") ? windows(o.optJSONArray("windows")) : new ArrayList<>();
+        a.brk = brk(o.opt("break"));
+        a.dailyMin = daily(o.opt("daily"));
         return a;
     }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.5 (16 December 2026)
+
+### What's fixed
+
+- **Setting a time in a free window:** Down on the number wheels now turns the number down (it used to jump to the button below). "Type the time" is now a tile to the right of the minutes wheel: press Right on the minutes to reach it.
+- **An app's break and daily limit work with any choice:** you can now have an app that always needs the code and also has a break (for example 5 minutes every 55). OK on an app opens its page, where the first row is how it follows the lock (left and right change it), followed by its windows (only for "Own schedule"), break and limit. The phone page shows the break and limit for every app too.
+
 ## 1.5.4 (16 December 2026)
 
 ### What's new

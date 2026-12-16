@@ -2,7 +2,7 @@
 
 **Everything your TV forgot to come with.** A cinematic home screen for Android TV and Google TV.
 
-Version 1.5.4 · Android TV and Google TV 9 and later · runs well on a 1 GB TV
+Version 1.5.5 · Android TV and Google TV 9 and later · runs well on a 1 GB TV
 
 **Install it in a minute:** on your TV, get **Downloader** from the Play Store and enter the code **9356599**. [Step-by-step guide →](INSTALL.md) Updates come from inside TV Town.
 

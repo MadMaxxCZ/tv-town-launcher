@@ -102,7 +102,7 @@ final class ScreenTime {
     static final class AppRule {
         String mode = INHERIT;   // INHERIT, FREE, CODE or SCHEDULE
         List<Window> windows = new ArrayList<>();   // SCHEDULE only
-        /** The app's own break and daily limit: used only in SCHEDULE mode (the other modes have no page to set them). */
+        /** The app's own break and daily limit: they work in every mode ("always the code" and a rest, for example). */
         @Nullable
         Break brk;
         @Nullable
@@ -133,12 +133,12 @@ final class ScreenTime {
             return a != null ? a : new AppRule(INHERIT);
         }
 
-        /** The break that counts for a scope (TV or an app in its own schedule mode), or null. */
+        /** The break that counts for a scope (the TV, or an app in any of its modes), or null. */
         @Nullable
         Break breakOf(String scope) {
             if (TV.equals(scope)) return valid(tvBreak);
             AppRule a = apps.get(scope);
-            return a != null && SCHEDULE.equals(a.mode) ? valid(a.brk) : null;
+            return a != null ? valid(a.brk) : null;
         }
 
         /** The daily limit in minutes for a scope, or null. */
@@ -148,7 +148,7 @@ final class ScreenTime {
             if (TV.equals(scope)) m = tvDailyMin;
             else {
                 AppRule a = apps.get(scope);
-                m = a != null && SCHEDULE.equals(a.mode) ? a.dailyMin : null;
+                m = a != null ? a.dailyMin : null;
             }
             return m != null && m > 0 ? m : null;
         }
@@ -536,6 +536,7 @@ final class ScreenTime {
                 break;
             default:
                 if (!tvOpen(r, now.local)) return Decision.needCode(TV, nextWindowStart(r.tvWindows, now.local));
+                if (limitReached(r, s, pkg, now)) return Decision.limit(pkg);   // its own day's limit, whatever its mode
         }
         return limitReached(r, s, TV, now) ? Decision.limit(TV) : Decision.ALLOW;
     }

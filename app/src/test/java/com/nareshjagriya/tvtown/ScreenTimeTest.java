@@ -2,6 +2,7 @@ package com.nareshjagriya.tvtown;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -534,10 +535,12 @@ public class ScreenTimeTest {
         assertTrue(check(r, s, ST, t(1560)).allowed());   // other apps and the TV go on
         assertTrue(check(r, s, ScreenTime.OWN, t(1560)).allowed());
         assertTrue(check(r, s, null, t(1560)).allowed());
-        // not in "own schedule" mode the app's break is not used
+        // a break works in every mode, "always the code" and "always free" included
         a.mode = ScreenTime.FREE;
-        assertTrue(check(r, s, YT, t(1560)).allowed());
-        assertNull(r.breakOf(YT));
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, YT, t(1560)).kind);
+        a.mode = ScreenTime.CODE;
+        assertEquals(ScreenTime.Kind.BREAK, check(r, s, YT, t(1560)).kind);
+        assertNotNull(r.breakOf(YT));
     }
 
     @Test
@@ -616,10 +619,10 @@ public class ScreenTimeTest {
         assertTrue(check(r, s, ST, t(1800)).allowed());   // the other apps use no limit but the TV's
         assertEquals(30 * 60_000L, ScreenTime.todayMs(s, YT, t(1800)));
         assertEquals(30 * 60_000L, ScreenTime.todayMs(s, ScreenTime.TV, t(1800)));
-        // without own schedule mode the limit is not used
+        // the limit is the app's own whatever its mode
         a.mode = ScreenTime.INHERIT;
-        assertTrue(check(r, s, YT, t(1800)).allowed());
-        assertNull(r.limitOf(YT));
+        assertTrue(check(r, s, YT, t(1800)).isLimit());
+        assertNotNull(r.limitOf(YT));
     }
 
     @Test

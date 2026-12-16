@@ -40,6 +40,11 @@ final class TimeSpinner {
         unit[1] = unitB;
     }
 
+    /** The wheel in turn: 0 hours, 1 minutes. */
+    int col() {
+        return col;
+    }
+
     void set(int totalMinutes) {
         val[0] = Math.max(0, Math.min(max[0], totalMinutes / 60));
         val[1] = Math.max(0, Math.min(max[1], totalMinutes % 60));

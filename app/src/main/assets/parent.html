@@ -238,12 +238,10 @@ function drawApps(){
   m.style.maxWidth='46%';
   m.onchange=function(){rule={mode:m.value,windows:rule.windows||[],break:rule.break,daily:rule.daily};R.apps[a.id]=rule;pushApp(a.id,rule);drawApps()};
   top.appendChild(m);box.appendChild(top);
-  if(rule.mode==='schedule'){
-   var sub=el('div','sub');
-   sub.appendChild(windows(rule.windows,function(l){rule.windows=l;R.apps[a.id]=rule;pushApp(a.id,rule)}));
-   sub.appendChild(brkLim(rule.break,rule.daily,function(b,d){rule.break=b;rule.daily=d;R.apps[a.id]=rule;pushApp(a.id,rule)}));
-   box.appendChild(sub)
-  }
+  var sub=el('div','sub');
+  if(rule.mode==='schedule')sub.appendChild(windows(rule.windows,function(l){rule.windows=l;R.apps[a.id]=rule;pushApp(a.id,rule)}));
+  sub.appendChild(brkLim(rule.break,rule.daily,function(b,d){rule.break=b;rule.daily=d;R.apps[a.id]=rule;pushApp(a.id,rule)}));
+  box.appendChild(sub)
   c.appendChild(box)
  })
 }
