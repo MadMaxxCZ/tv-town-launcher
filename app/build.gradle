@@ -69,7 +69,11 @@ android {
     testOptions {
         unitTests.returnDefaultValues = true
         // -Pshots: also renders the lock screens to PNG files (app/build/shots) so they can be looked at (see src/shots)
-        if (project.hasProperty('shots')) unitTests.includeAndroidResources = true
+        if (project.hasProperty('shots')) {
+            unitTests.includeAndroidResources = true
+            // optional: fetch Robolectric's Android jars from another Maven mirror (-Pshots -PshotsRepo=https://...)
+            if (project.hasProperty('shotsRepo')) unitTests.all { systemProperty 'robolectric.dependency.repo.url', project.property('shotsRepo') }
+        }
     }
 
     sourceSets {
