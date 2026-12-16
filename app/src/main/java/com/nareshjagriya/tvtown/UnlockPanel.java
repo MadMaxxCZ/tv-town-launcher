@@ -43,9 +43,11 @@ final class UnlockPanel extends TvCard {
 
     // PICK: how long. HOW: code or ask a parent (only when asking is on). CODE: the arrows. CUSTOM: hours and minutes.
     // WAIT: a parent's phone has the request. BREAK: the countdown.
-    private static final int CODE = 0, PICK = 1, CUSTOM = 2, HOW = 3, WAIT = 4, BREAK = 5;
-    private static final int[] PRESETS = {15, 30, 60, 120};
-    private static final int OTHER_TILE = PRESETS.length, DAY_TILE = PRESETS.length + 1, TILES = PRESETS.length + 2, PER_ROW = 3;
+    private static final int CODE = 0, PICK = 1, CUSTOM = 2, HOW = 3, WAIT = 4, BREAK = 5, NUMBER = 6;
+    private static final int[] PRESETS = {15, 30, 60, 90, 120};
+    private static final int OTHER_TILE = PRESETS.length, TYPE_TILE = PRESETS.length + 1, DAY_TILE = PRESETS.length + 2, PER_ROW = 4;
+    // NUMBER: a keypad of 4 rows x 3 keys; 0-9 are the digits, 10 deletes, 11 is OK
+    private static final int KEY_DEL = 10, KEY_OK = 11, MAX_MINUTES = 12 * 60;
     private static final int R_SCOPE = 0, R_GRID1 = 1, R_GRID2 = 2, R_FOOT = 3;   // the rows of PICK
     private static final int MAX_CODE = 8;
     private static final long SHAKE_MS = 420;
@@ -67,6 +69,8 @@ final class UnlockPanel extends TvCard {
 
     private int step = PICK;
     private int pickRow, pickCol = 1;   // PICK: the focused row (index into pickRows) and tile in it
+    private final StringBuilder typed = new StringBuilder();
+    private int keyRow = 3, keyCol = 2;   // NUMBER: the focused key of the keypad
     private int howRow, how;            // HOW: row 0 = the two choices (how: 0 = code, 1 = ask), row 1 = "Change the time"
     private int chosen = 30;            // the minutes picked (END_OF_DAY: until midnight)
     private long shakeAt;
@@ -227,6 +231,7 @@ final class UnlockPanel extends TvCard {
         if (step == BREAK) breakKey(ok, back);
         else if (step == CODE) codeKey(kc, ok, back);
         else if (step == PICK) pickKey(kc, ok, back);
+        else if (step == NUMBER) numberKey(kc, ok, back);
         else if (step == HOW) howKey(kc, ok, back);
         else if (step == WAIT) {
             if (back) {   // Back gives up waiting
@@ -329,11 +334,55 @@ final class UnlockPanel extends TvCard {
                 else if (settings != null) settings.run();
             } else {
                 int tile = (kind - R_GRID1) * PER_ROW + pickCol;
-                if (tile == OTHER_TILE) {
+                if (tile == TYPE_TILE) {
+                    typed.setLength(0);
+                    keyRow = 0;
+                    keyCol = 0;
+                    step = NUMBER;
+                } else if (tile == OTHER_TILE) {
                     spinner.set(chosen > 0 && chosen <= 12 * 60 ? chosen : 30);
                     step = CUSTOM;
                 } else picked(tile == DAY_TILE ? ScreenTime.END_OF_DAY : PRESETS[tile]);
             }
+        }
+    }
+
+    private int keyAt(int row, int col) {
+        int n = row * 3 + col + 1;   // 1..9, then 10 = delete, 11 = 0, 12 = OK
+        return n <= 9 ? n : n == 10 ? KEY_DEL : n == 11 ? 0 : KEY_OK;
+    }
+
+    private void typeDigit(int d) {
+        if (typed.length() == 0 && d == 0) return;   // no leading zeros
+        if (typed.length() < 3) typed.append(d);
+        keyRow = 3;
+        keyCol = 2;   // after typing, OK is the next thing to press
+    }
+
+    private void numberKey(int kc, boolean ok, boolean back) {
+        if (back) {
+            step = PICK;
+        } else if (digit(kc) >= 0) {
+            typeDigit(digit(kc));
+        } else if (kc == KeyEvent.KEYCODE_DEL || kc == KeyEvent.KEYCODE_FORWARD_DEL) {
+            if (typed.length() > 0) typed.setLength(typed.length() - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_UP) {
+            keyRow = Math.max(0, keyRow - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+            keyRow = Math.min(3, keyRow + 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) {
+            keyCol = Math.max(0, keyCol - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            keyCol = Math.min(2, keyCol + 1);
+        } else if (ok) {
+            int key = keyAt(keyRow, keyCol);
+            if (key == KEY_DEL) {
+                if (typed.length() > 0) typed.setLength(typed.length() - 1);
+            } else if (key == KEY_OK) {
+                int m = typed.length() == 0 ? 0 : Integer.parseInt(typed.toString());
+                if (m < 1 || m > MAX_MINUTES) shakeAt = SystemClock.uptimeMillis();   // nothing, or more than 12 hours
+                else picked(m);
+            } else typeDigit(key);
         }
     }
 
@@ -424,6 +473,7 @@ final class UnlockPanel extends TvCard {
         if (step == BREAK) drawBreak(c, card, cx);
         else if (step == CODE) drawCode(c, card, cx);
         else if (step == PICK) drawPick(c, card, cx);
+        else if (step == NUMBER) drawNumber(c, card, cx);
         else if (step == HOW) drawHow(c, card, cx);
         else if (step == WAIT) drawWait(c, card, cx);
         else drawCustom(c, card, cx);
@@ -500,11 +550,11 @@ final class UnlockPanel extends TvCard {
         }
         c.drawText(L10n.t("For how long?"), cx, y + 30 * k, mid);
         y += 62 * k;
-        float tw = 360 * k, th = 104 * k, gap = 20 * k, left = cx - (PER_ROW * tw + (PER_ROW - 1) * gap) / 2f;
+        float tw = 270 * k, th = 98 * k, gap = 20 * k, left = cx - (PER_ROW * tw + (PER_ROW - 1) * gap) / 2f;
         for (int r = 0; r < 2; r++, row++) {
             for (int col = 0; col < PER_ROW; col++) {
                 int t = r * PER_ROW + col;
-                String label = t < PRESETS.length ? timeLabel(PRESETS[t]) : t == OTHER_TILE ? L10n.t("Other time...") : L10n.t("Until end of day");
+                String label = t < PRESETS.length ? timeLabel(PRESETS[t]) : t == OTHER_TILE ? L10n.t("Other time...") : t == TYPE_TILE ? L10n.t("Type minutes...") : L10n.t("Until end of day");
                 float x = left + col * (tw + gap);
                 tile(c, new RectF(x, y, x + tw, y + th), label, pickRow == row && pickCol == col, false, big, false);
             }
@@ -567,6 +617,34 @@ final class UnlockPanel extends TvCard {
         c.drawText(L10n.t("The request is on your parent's phone"), cx, card.top + 460 * k, mid);
         hint(c, card, L10n.t("Back to cancel"));
         postInvalidateDelayed(250);
+    }
+
+    private void drawNumber(Canvas c, RectF card, float cx) {
+        float room = card.width() - 100 * k;
+        c.drawText(L10n.t("Type the minutes"), cx, card.top + 80 * k, head);
+        int m = typed.length() == 0 ? 0 : Integer.parseInt(typed.toString());
+        String sub = m == 0 ? L10n.t("Use the number keys or the keypad") : m > MAX_MINUTES ? L10n.t("At most 12 hours") : String.format(L10n.t("Unlock: %s"), timeLabel(m));
+        c.drawText(fit(sub, mid, room), cx, card.top + 132 * k, mid);
+        // the number, big, with "min" after it
+        RectF box = new RectF(cx - 230 * k, card.top + 150 * k, cx + 230 * k, card.top + 262 * k);
+        long since = SystemClock.uptimeMillis() - shakeAt;
+        float dx = shakeAt != 0 && since < SHAKE_MS ? (float) (Math.sin(since / 35.0) * 16 * k * (1 - since / (double) SHAKE_MS)) : 0;
+        if (dx != 0) postInvalidateOnAnimation();
+        box.offset(dx, 0);
+        shape.setStyle(android.graphics.Paint.Style.FILL);
+        shape.setColor(0x1FFFFFFF);
+        c.drawRoundRect(box, 28 * k, 28 * k, shape);
+        c.drawText((typed.length() == 0 ? "_" : typed.toString()) + "  " + L10n.t("min"), box.centerX(), centreY(num, box.centerY()), num);
+        float kw = 150 * k, kh = 70 * k, gap = 12 * k, x0 = cx - (3 * kw + 2 * gap) / 2f, y0 = card.top + 282 * k;
+        for (int r = 0; r < 4; r++) {
+            for (int col = 0; col < 3; col++) {
+                int key = keyAt(r, col);
+                String label = key == KEY_DEL ? "⌫" : key == KEY_OK ? "OK" : String.valueOf(key);
+                float x = x0 + col * (kw + gap), y = y0 + r * (kh + gap);
+                tile(c, new RectF(x, y, x + kw, y + kh), label, keyRow == r && keyCol == col, false, big, false);
+            }
+        }
+        hint(c, card, L10n.t("Arrows and OK, or the number keys"));
     }
 
     private void drawCustom(Canvas c, RectF card, float cx) {

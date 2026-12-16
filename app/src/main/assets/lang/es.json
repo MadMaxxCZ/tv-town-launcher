@@ -992,5 +992,11 @@
 "When the TV can be used without the code": "Cuándo se puede usar la tele sin el código",
 "Which days?": "¿Qué días?",
 "hours": "horas",
-"%1$d h %2$d min": "%1$d h %2$d min"
+"%1$d h %2$d min": "%1$d h %2$d min",
+"Type minutes...": "Escribir minutos...",
+"Type the minutes": "Escribe los minutos",
+"Use the number keys or the keypad": "Usa las teclas numéricas o el teclado",
+"At most 12 hours": "Máximo 12 horas",
+"Arrows and OK, or the number keys": "Flechas y OK, o las teclas numéricas",
+"min": "min"
 }

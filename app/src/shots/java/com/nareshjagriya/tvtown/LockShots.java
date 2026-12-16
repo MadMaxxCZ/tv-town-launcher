@@ -61,6 +61,13 @@ public class LockShots {
         key(p, KeyEvent.KEYCODE_DPAD_RIGHT, 1);
         key(p, KeyEvent.KEYCODE_DPAD_DOWN, 2);
         Shots.save(p, "lock-5-wheels-turned");
+        p = panel(c, true);
+        key(p, KeyEvent.KEYCODE_DPAD_DOWN, 1);
+        key(p, KeyEvent.KEYCODE_DPAD_RIGHT, 1);
+        key(p, KeyEvent.KEYCODE_DPAD_CENTER, 1);
+        key(p, KeyEvent.KEYCODE_9, 1);
+        key(p, KeyEvent.KEYCODE_0, 1);
+        Shots.save(p, "lock-6-type");
         WindowEditor w = new WindowEditor(c, null, new WindowEditor.Host() {
             public void onSave(ScreenTime.Window x) {
             }

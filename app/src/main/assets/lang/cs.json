@@ -1032,5 +1032,11 @@
 "Up and down turn the number, left and right switch": "Nahoru a dolů točí číslem, vlevo a vpravo přepíná",
 "When the TV can be used without the code": "Kdy jde televizi používat bez kódu",
 "Which days?": "Které dny?",
-"hours": "hodiny"
+"hours": "hodiny",
+"Type minutes...": "Napsat minuty...",
+"Type the minutes": "Napiš minuty",
+"Use the number keys or the keypad": "Použij číselné klávesy nebo klávesnici",
+"At most 12 hours": "Nejvýše 12 hodin",
+"Arrows and OK, or the number keys": "Šipky a OK, nebo číselné klávesy",
+"min": "min"
 }
