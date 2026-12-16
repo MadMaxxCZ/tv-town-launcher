@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.6 (16 December 2026)
+
+### What's new
+
+- **The code screen says what it unlocks:** "Unlock SmartTube: 30 min", "Unlock the whole TV: until the end of the day", "Unlocks the TV settings for 5 min" or "The code ends the break early". The time and how-to-unlock screens say it too.
+- **Detailed statistics per day:** in the Overview, OK on a day opens it: how long the TV was on, each app's time, and hour by hour how busy it was (with the app that had most of that hour). OK on an app there shows that app's own hours. The hours are recorded from this version on, so older days have only their totals.
+
 ## 1.5.5 (16 December 2026)
 
 ### What's fixed

@@ -1004,5 +1004,13 @@
 "That is not a time": "Eso no es una hora",
 "How it follows the lock": "Cómo sigue el bloqueo",
 "Left and right change it. Windows count only on \"Own schedule\"; the break and the limit work with any choice.": "Izquierda y derecha lo cambian. Las ventanas solo cuentan con «Horario propio»; el descanso y el límite funcionan con cualquier opción.",
-"OK on an app opens its page: windows, break and limit.": "OK en una app abre su página: ventanas, descanso y límite."
+"OK on an app opens its page: windows, break and limit.": "OK en una app abre su página: ventanas, descanso y límite.",
+"Unlock %1$s: %2$s": "Desbloquear %1$s: %2$s",
+"the whole TV": "toda la tele",
+"Unlocks the TV settings for %d min": "Desbloquea los ajustes de la tele %d min",
+"The code ends the break early": "El código termina el descanso antes",
+"Nothing was used this day.": "Ese día no se usó nada.",
+"TV on: %s": "Tele encendida: %s",
+"In front: %s": "En primer plano: %s",
+"By hour": "Por horas"
 }

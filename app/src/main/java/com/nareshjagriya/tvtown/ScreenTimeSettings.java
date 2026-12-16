@@ -81,6 +81,7 @@ final class ScreenTimeSettings {
                 return limitName(r.tvDailyMin);
             default:
                 if (tag.startsWith("st:day:")) return dayValue(tag.substring(7));
+                if (tag.startsWith("st:da:") || tag.startsWith("st:dh:")) return dayDetailValue(tag);
                 if (tag.startsWith("st:wk:")) {
                     long ms = 0;
                     for (ScreenTime.DayUsage d : ScreenTime.usageDays(ctx, 7)) {
@@ -264,7 +265,11 @@ final class ScreenTimeSettings {
                 ScreenLock.setCode(activity(), () -> s.say(L10n.t("Code changed")));
                 return;
             default:
-                if (tag.startsWith("st:win:")) editWindow(s, "", tag.substring(7));
+                if (tag.startsWith("st:day:")) openDay(s, parse(tag.substring(7)), "");
+                else if (tag.startsWith("st:da:")) {
+                    int cut = tag.indexOf(':', 6);
+                    openDay(s, parse(tag.substring(6, cut)), tag.substring(cut + 1));
+                } else if (tag.startsWith("st:win:")) editWindow(s, "", tag.substring(7));
                 else if (tag.startsWith("st:aw:")) {
                     int cut = tag.lastIndexOf(':');
                     editWindow(s, tag.substring(6, cut), tag.substring(cut + 1));
@@ -392,6 +397,83 @@ final class ScreenTimeSettings {
         ScreenTime.DayUsage d = days.get(i);
         String t = minutesName((int) (d.tvMs / 60_000L));
         return ScreenTime.overLimit(ScreenTime.rules(ctx), d) ? t + " \u00b7 " + L10n.t("over the limit") : t;
+    }
+
+    private static String hourName(int h) {
+        return (h < 10 ? "0" : "") + h + ":00\u2013" + (h + 1 < 10 ? "0" : "") + (h + 1) + ":00";
+    }
+
+    private static String bar(long ms, long full) {
+        int blocks = (int) Math.min(10, Math.round(10.0 * ms / full));
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 10; i++) b.append(i < blocks ? '\u2588' : '\u2591');
+        return b.toString();
+    }
+
+    /**
+     * One day in detail: how long the TV was on, each app's time, and hour by hour what was on. {@code pkg} empty: the whole
+     * TV (the apps listed, OK on one shows that app's hours); else only that app.
+     */
+    private void openDay(GlassSheet from, int index, String pkg) {
+        List<ScreenTime.DayUsage> days = ScreenTime.usageDays(ctx, 7);
+        if (index < 0 || index >= days.size()) return;
+        ScreenTime.DayUsage d = days.get(index);
+        boolean tv = pkg.isEmpty();
+        String when = index == 0 ? L10n.t("Today") : WindowEditor.dayName(d.date.getDayOfWeek().getValue() - 1) + " " + d.date.getDayOfMonth() + ". " + d.date.getMonthValue() + ".";
+        GlassSheet s = sheet(when + (tv ? "" : " \u00b7 " + ScreenLock.appLabel(ctx, pkg)), WheelArt.Glyph.TV, "stday", from);
+        long total = tv ? d.tvMs : d.apps.containsKey(pkg) ? d.apps.get(pkg) : 0;
+        if (total < 60_000L) {
+            s.add(GlassSheet.NOTE, L10n.t("Nothing was used this day."), null, null);
+            host.present(s);
+            return;
+        }
+        s.add(GlassSheet.NOTE, String.format(tv ? L10n.t("TV on: %s") : L10n.t("In front: %s"), minutesName((int) Math.max(1, total / 60_000L)))
+                + (tv && ScreenTime.overLimit(ScreenTime.rules(ctx), d) ? " \u00b7 " + L10n.t("over the limit") : ""), null, null);
+        if (tv && !d.apps.isEmpty()) {
+            s.add(GlassSheet.HEADER, L10n.t("Apps"), null, null);
+            int n = 0;
+            for (java.util.Map.Entry<String, Long> e : d.apps.entrySet()) {
+                if (n++ >= 8) break;
+                s.add(GlassSheet.ACTION, ScreenLock.appLabel(ctx, e.getKey()) + "   " + bar(e.getValue(), Math.max(1, d.tvMs)), null, "st:da:" + index + ":" + e.getKey());
+            }
+        }
+        long[] hours = d.hours.get(tv ? ScreenTime.TV : pkg);
+        if (hours != null) {
+            s.add(GlassSheet.HEADER, L10n.t("By hour"), null, null);
+            for (int h = 0; h < 24; h++) {
+                if (hours[h] < 60_000L) continue;
+                String top = "";
+                if (tv) {   // the app that had most of that hour
+                    long best = 0;
+                    for (java.util.Map.Entry<String, long[]> e : d.hours.entrySet()) {
+                        if (ScreenTime.TV.equals(e.getKey()) || e.getValue()[h] <= best) continue;
+                        best = e.getValue()[h];
+                        top = e.getKey();
+                    }
+                }
+                String label = hourName(h) + "   " + bar(hours[h], 3_600_000L) + (top.isEmpty() ? "" : "   " + ScreenLock.appLabel(ctx, top));
+                s.add(GlassSheet.ACTION, label, null, "st:dh:" + index + ":" + (tv ? ScreenTime.TV : pkg) + ":" + h);
+            }
+        }
+        host.present(s);
+    }
+
+    /** The time on the right of a day-detail row: an app's day total, or one hour's minutes. */
+    @Nullable
+    private String dayDetailValue(String tag) {
+        List<ScreenTime.DayUsage> days = ScreenTime.usageDays(ctx, 7);
+        String[] p = tag.split(":");
+        try {
+            ScreenTime.DayUsage d = days.get(Integer.parseInt(p[2]));
+            if ("da".equals(p[1])) {
+                Long v = d.apps.get(p[3]);
+                return v == null ? null : minutesName((int) Math.max(1, v / 60_000L));
+            }
+            long[] hours = d.hours.get(p[3]);
+            return hours == null ? null : minutesName((int) Math.max(1, hours[Integer.parseInt(p[4])] / 60_000L));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The TV's free windows: one row each (OK edits), then a new one, and what happens when there are none. */

@@ -768,6 +768,25 @@ public class ScreenTimeTest {
     }
 
     @Test
+    public void useIsAlsoCountedByTheHour() {
+        ScreenTime.Rules r = rules();
+        ScreenTime.State s = new ScreenTime.State();
+        run(r, s, set(ScreenTime.TV, YT), 0, 1800);     // 16:00-16:30
+        run(r, s, set(ScreenTime.TV, ST), 3600, 4500);  // 17:00-17:15
+        ScreenTime.DayUsage d = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 14), 1).get(0);
+        assertTrue(d.hours.get(ScreenTime.TV)[16] >= 29 * MIN);
+        assertTrue(d.hours.get(ScreenTime.TV)[17] >= 14 * MIN && d.hours.get(ScreenTime.TV)[17] <= 15 * MIN);
+        assertTrue(d.hours.get(YT)[16] >= 29 * MIN);
+        assertTrue(d.hours.get(ST)[17] >= 14 * MIN);
+        for (String k : d.apps.keySet()) assertFalse(k, k.startsWith(ScreenTime.HOUR));   // the hour counters are not "apps"
+        // they survive the day going to the history
+        ScreenTime.rollDay(s, "2026-12-15");
+        d = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 15), 2).get(1);
+        assertTrue(d.hours.get(ScreenTime.TV)[16] >= 29 * MIN);
+        assertEquals(2, d.apps.size());
+    }
+
+    @Test
     public void usageDaysIncludesLiveTodayAndSortsApps() {
         ScreenTime.State s = day("2026-12-14", 90 * MIN, YT, 20 * MIN, ST, 50 * MIN);
         java.util.List<ScreenTime.DayUsage> u = ScreenTime.usageDays(s, java.time.LocalDate.of(2026, 12, 14), 3);

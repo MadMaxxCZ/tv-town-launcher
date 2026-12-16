@@ -57,7 +57,9 @@ final class UnlockPanel extends TvCard {
     private final StringBuilder code = new StringBuilder();
     private final TimeSpinner spinner = TimeSpinner.length(12, 5);
 
-    private String title = "", subtitle = "", cancelLabel = "";
+    private String title = "", subtitle = "", cancelLabel = "", codeNote = "";
+    @Nullable
+    private String appName;   // the app this lock is about (null: the whole TV)
     private boolean codeOnly, opaque = true, showScope, wholeTv = true;
     @Nullable
     private Runnable settings;
@@ -101,6 +103,16 @@ final class UnlockPanel extends TvCard {
     }
 
     /** True: a right code calls {@link Host#onCodeOk} at once, without choosing minutes (entering the TV's settings). */
+    /** The app the lock is for (null: the whole TV): the code and time screens say what they unlock. */
+    void setAppName(@Nullable String name) {
+        appName = name;
+    }
+
+    /** With only the code (settings, a break): the line that says what the code does. */
+    void setCodeNote(String note) {
+        codeNote = note;
+    }
+
     void setCodeOnly(boolean codeOnly) {
         this.codeOnly = codeOnly;
         if (step == PICK || step == CODE) step = firstStep();
@@ -458,8 +470,14 @@ final class UnlockPanel extends TvCard {
         return m > 60 ? String.format(L10n.t("%1$d h %2$d min"), m / 60, m % 60) : String.format(L10n.t("%d min"), m);
     }
 
+    /** What the code is for: "Unlock SmartTube: 30 min", or "Unlock the whole TV: until the end of the day". */
+    private String unlockText(int minutes) {
+        String what = appName == null || (showScope && wholeTv) ? L10n.t("the whole TV") : appName;
+        return String.format(L10n.t("Unlock %1$s: %2$s"), what, timeLabel(minutes));
+    }
+
     private String chosenLabel() {
-        return String.format(L10n.t("Unlock: %s"), timeLabel(chosen));
+        return unlockText(chosen);
     }
 
     private void hint(Canvas c, RectF card, String text) {
@@ -499,8 +517,8 @@ final class UnlockPanel extends TvCard {
     private void drawCode(Canvas c, RectF card, float cx) {
         float room = card.width() - 100 * k;
         c.drawText(fit(codeOnly ? title : L10n.t("Enter the code"), head, room), cx, card.top + 120 * k, head);
-        String sub = codeOnly ? subtitle : chosenLabel();
-        if (!sub.isEmpty()) c.drawText(fit(sub, mid, room), cx, card.top + 182 * k, mid);
+        String sub = codeOnly ? (codeNote.isEmpty() ? subtitle : codeNote) : chosenLabel();
+        if (!sub.isEmpty()) c.drawText(fit(sub, codeOnly ? mid : big, room), cx, card.top + 188 * k, codeOnly ? mid : big);   // what the code unlocks, plain to read
         // the dots: the same for every arrow; the slots are empty rings
         long since = SystemClock.uptimeMillis() - shakeAt;
         float dx = 0;
@@ -624,7 +642,7 @@ final class UnlockPanel extends TvCard {
         float room = card.width() - 100 * k;
         c.drawText(L10n.t("Type the minutes"), cx, card.top + 80 * k, head);
         int m = typed.length() == 0 ? 0 : Integer.parseInt(typed.toString());
-        String sub = m == 0 ? L10n.t("Use the number keys or the keypad") : m > MAX_MINUTES ? L10n.t("At most 12 hours") : String.format(L10n.t("Unlock: %s"), timeLabel(m));
+        String sub = m == 0 ? L10n.t("Use the number keys or the keypad") : m > MAX_MINUTES ? L10n.t("At most 12 hours") : unlockText(m);
         c.drawText(fit(sub, mid, room), cx, card.top + 132 * k, mid);
         // the number, big, with "min" after it
         RectF box = new RectF(cx - 230 * k, card.top + 150 * k, cx + 230 * k, card.top + 262 * k);
@@ -651,7 +669,7 @@ final class UnlockPanel extends TvCard {
     private void drawCustom(Canvas c, RectF card, float cx) {
         float room = card.width() - 100 * k;
         c.drawText(L10n.t("Other time"), cx, card.top + 96 * k, head);
-        c.drawText(fit(spinner.total() == 0 ? L10n.t("Turn the numbers") : String.format(L10n.t("Unlock: %s"), timeLabel(spinner.total())), mid, room), cx, card.top + 150 * k, mid);
+        c.drawText(fit(spinner.total() == 0 ? L10n.t("Turn the numbers") : unlockText(spinner.total()), mid, room), cx, card.top + 150 * k, mid);
         spinner.draw(this, c, cx, card.top + 365 * k);
         RectF ok = new RectF(cx - 190 * k, card.top + 540 * k, cx + 190 * k, card.top + 604 * k);
         tile(c, ok, L10n.t("OK to continue"), true, false, big, true);

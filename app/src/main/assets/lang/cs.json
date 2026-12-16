@@ -1044,5 +1044,13 @@
 "That is not a time": "To není čas",
 "How it follows the lock": "Jak se řídí zámkem",
 "Left and right change it. Windows count only on \"Own schedule\"; the break and the limit work with any choice.": "Vlevo a vpravo to změní. Okna platí jen u „Vlastní rozvrh“; přestávka a limit fungují při jakékoli volbě.",
-"OK on an app opens its page: windows, break and limit.": "OK na aplikaci otevře její stránku: okna, přestávku a limit."
+"OK on an app opens its page: windows, break and limit.": "OK na aplikaci otevře její stránku: okna, přestávku a limit.",
+"Unlock %1$s: %2$s": "Odemknout %1$s: %2$s",
+"the whole TV": "celou TV",
+"Unlocks the TV settings for %d min": "Odemkne nastavení TV na %d min",
+"The code ends the break early": "Kód ukončí přestávku dřív",
+"Nothing was used this day.": "Ten den se nic nepoužívalo.",
+"TV on: %s": "TV zapnutá: %s",
+"In front: %s": "V popředí: %s",
+"By hour": "Po hodinách"
 }

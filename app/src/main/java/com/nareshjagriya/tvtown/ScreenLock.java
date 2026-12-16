@@ -119,6 +119,8 @@ final class ScreenLock {
         });
         p.setOpaque(false);
         p.setCodeOnly(settings);
+        p.setAppName(wholeTv ? null : name);
+        if (settings) p.setCodeNote(String.format(L10n.t("Unlocks the TV settings for %d min"), ScreenTime.SETTINGS_MINUTES));
         if (!wholeTv && !settings) p.setScopeChoice(true, false);
         if (!settings && ParentPhone.ready(a)) p.setParentAsk(d.scope, wholeTv ? L10n.t("Whole TV") : name);
         p.setTexts(wholeTv ? L10n.t("The TV is locked") : String.format(L10n.t("%s is locked"), name), whenFree(a, d.nextFree));
@@ -153,6 +155,7 @@ final class ScreenLock {
         p.setCodeOnly(true);
         p.setBreak(() -> ScreenTime.breakLeftMs(a, d.scope));
         p.setTexts(L10n.t("Break"), null);
+        p.setCodeNote(L10n.t("The code ends the break early"));
         p.setCancelLabel(L10n.t("Back to cancel"));
         show(a, p, null);
     }

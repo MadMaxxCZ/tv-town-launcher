@@ -415,13 +415,18 @@ final class ScreenTime {
         Long tv = counters.get(TV);
         List<Map.Entry<String, Long>> apps = new ArrayList<>();
         for (Map.Entry<String, Long> e : counters.entrySet()) {
-            if (!TV.equals(e.getKey()) && e.getValue() >= 60_000L) apps.add(e);
+            if (!TV.equals(e.getKey()) && !e.getKey().startsWith(HOUR) && e.getValue() >= 60_000L) apps.add(e);
         }
         Collections.sort(apps, (a, b) -> Long.compare(b.getValue(), a.getValue()));
         Map<String, Long> kept = new LinkedHashMap<>();
         if (tv != null && tv > 0) kept.put(TV, tv);
         for (int i = 0; i < apps.size() && i < HISTORY_APPS; i++) kept.put(apps.get(i).getKey(), apps.get(i).getValue());
         if (kept.isEmpty()) return;
+        for (Map.Entry<String, Long> e : counters.entrySet()) {   // the hours of the TV and of the apps kept
+            if (!e.getKey().startsWith(HOUR) || e.getValue() < 1000L) continue;
+            String scope = e.getKey().substring(5);
+            if (TV.equals(scope) || kept.containsKey(scope)) kept.put(e.getKey(), e.getValue());
+        }
         Map<String, Long> old = s.history.get(day);
         if (old != null) {   // the same date twice (the clock went back and forth): the larger counts, they overlap
             for (Map.Entry<String, Long> e : old.entrySet()) {
@@ -442,11 +447,18 @@ final class ScreenTime {
         final LocalDate date;
         final long tvMs;
         final Map<String, Long> apps;
+        /** Scope ("tv" or a package) to 24 values: ms used in each hour of the day. */
+        final Map<String, long[]> hours;
 
         DayUsage(LocalDate date, long tvMs, Map<String, Long> apps) {
+            this(date, tvMs, apps, Collections.<String, long[]>emptyMap());
+        }
+
+        DayUsage(LocalDate date, long tvMs, Map<String, Long> apps, Map<String, long[]> hours) {
             this.date = date;
             this.tvMs = tvMs;
             this.apps = apps;
+            this.hours = hours;
         }
 
         LocalDate getDate() {
@@ -480,14 +492,25 @@ final class ScreenTime {
             Map<String, Long> m = all.get(d.toString());
             long tv = 0;
             List<Map.Entry<String, Long>> apps = new ArrayList<>();
+            Map<String, long[]> hours = new LinkedHashMap<>();
             if (m != null) for (Map.Entry<String, Long> e : m.entrySet()) {
-                if (TV.equals(e.getKey())) tv = e.getValue();
+                if (e.getKey().startsWith(HOUR)) {
+                    String key = e.getKey();
+                    try {
+                        int h = Integer.parseInt(key.substring(2, 4));
+                        long[] arr = hours.get(key.substring(5));
+                        if (arr == null) hours.put(key.substring(5), arr = new long[24]);
+                        if (h >= 0 && h < 24) arr[h] = e.getValue();
+                    } catch (RuntimeException ignored) {
+                        // a key that is not an hour: leave it out
+                    }
+                } else if (TV.equals(e.getKey())) tv = e.getValue();
                 else apps.add(e);
             }
             Collections.sort(apps, (a, b) -> Long.compare(b.getValue(), a.getValue()));
             Map<String, Long> sorted = new LinkedHashMap<>();
             for (Map.Entry<String, Long> e : apps) sorted.put(e.getKey(), e.getValue());
-            out.add(new DayUsage(d, tv, Collections.unmodifiableMap(sorted)));
+            out.add(new DayUsage(d, tv, Collections.unmodifiableMap(sorted), hours));
         }
         return out;
     }
@@ -564,6 +587,7 @@ final class ScreenTime {
         Set<String> was = asleep ? java.util.Collections.<String>emptySet() : s.lastActive;
         for (String scope : was) {
             s.today.put(scope, todayMs(s, scope, now) + d);
+            addHour(s, scope, d, now);
             Use u = s.use.get(scope);
             if (u != null) {
                 u.usedMs += d;
@@ -605,6 +629,22 @@ final class ScreenTime {
             }
         }
         s.lastActive = next;
+    }
+
+    /** The hour counters: "h:17:tv" is the TV's time in the hour 17:00-18:00, "h:17:com.x.y" an app's. */
+    static final String HOUR = "h:";
+
+    static String hourKey(int hour, String scope) {
+        return HOUR + (hour < 10 ? "0" : "") + hour + ":" + scope;
+    }
+
+    /** The time since the last tick goes to the hour it mostly lay in. */
+    private static void addHour(State s, String scope, long ms, Now now) {
+        if (ms <= 0) return;
+        int hour = now.local.minusNanos(ms * 500_000L).getHour();
+        String k = hourKey(hour, scope);
+        Long v = s.today.get(k);
+        s.today.put(k, (v == null ? 0 : v) + ms);
     }
 
     private static Until newUntil(long ms, Now now) {
@@ -1079,6 +1119,7 @@ final class ScreenTime {
         List<Map.Entry<String, Long>> out = new ArrayList<>();
         Now now = Now.real();
         for (String k : s.today.keySet()) {
+            if (k.startsWith(HOUR)) continue;
             long ms = todayMs(s, k, now);
             if (ms >= 60_000L) out.add(new java.util.AbstractMap.SimpleEntry<>(k, ms));
         }

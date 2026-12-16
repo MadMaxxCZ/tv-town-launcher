@@ -36,6 +36,7 @@ public class LockShots {
             }
         });
         p.setTexts("SmartTube is locked", "A free window starts today at 16:00");
+        p.setAppName("SmartTube");
         p.setScopeChoice(true, false);
         p.setCancelLabel("Back to TV Town");
         if (ask) p.setParentAsk("Mom", "Ask a parent");

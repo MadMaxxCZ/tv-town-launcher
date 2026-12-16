@@ -76,6 +76,9 @@ final class ScreenGate implements UnlockPanel.Host {
         panel.setTexts(title, d.isLimit() ? L10n.t("Today's limit is used up") : when(d.nextFree));
         // a break: the countdown first; the code (OK) only ends it early, and does not ask how long
         panel.setCodeOnly(ScreenTime.SETTINGS.equals(scope) || resting);
+        panel.setAppName(app ? label(scope) : null);
+        panel.setCodeNote(ScreenTime.SETTINGS.equals(scope) ? String.format(L10n.t("Unlocks the TV settings for %d min"), ScreenTime.SETTINGS_MINUTES)
+                : resting ? L10n.t("The code ends the break early") : "");
         panel.setScopeChoice(app, false);   // an app: only it to begin with, the whole TV is one step away
         panel.setCancelLabel(L10n.t("Back to TV Town"));
         panel.setBreak(resting ? () -> ScreenTime.breakLeftMs(ctx, scope) : null);
