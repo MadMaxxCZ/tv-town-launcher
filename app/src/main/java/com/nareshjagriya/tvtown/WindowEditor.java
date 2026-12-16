@@ -2,19 +2,18 @@ package com.nareshjagriya.tvtown;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.view.KeyEvent;
-import android.view.View;
 
 import androidx.annotation.Nullable;
 
 /**
- * One free window of the TV: which days (chips, with quick presets) and from when to when (steps of 15 minutes). Drawn as
- * a card like the unlock card and driven only by the remote: up and down between the lines, left and right inside one.
+ * One free window of the TV, as a short summary you change line by line: Days, From, To, then Save. OK on a line opens
+ * just that one (the days as big tiles, a time as two number wheels) and OK again brings you back to the summary. A new
+ * window starts as weekdays 7:00-9:00, so often only one line needs touching. Driven only by the remote.
  */
-final class WindowEditor extends View {
+final class WindowEditor extends TvCard {
 
     interface Host {
         void onSave(ScreenTime.Window w);
@@ -24,20 +23,20 @@ final class WindowEditor extends View {
         void onCancel();
     }
 
-    private static final int R_DAYS = 0, R_PRESETS = 1, R_FROM = 2, R_TO = 3, R_BUTTONS = 4;
+    private static final int SUMMARY = 0, DAYS = 1, FROM = 2, TO = 3;
+    private static final int L_DAYS = 0, L_FROM = 1, L_TO = 2, L_BUTTONS = 3;   // the lines of the summary
     private static final int[] PRESETS = {0b0011111, 0b1100000, 0b1111111};
     private static final String[] PRESET_NAMES = {"Weekdays", "Weekend", "Every day"};
-    private static final int STEP = 15, DAY = 24 * 60;
 
     private final Host host;
     private final boolean existing;
-    private final float k;
-    private final Paint plate = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG), shape = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint head, big, mid, small;
+    private final TimeSpinner spinner = TimeSpinner.clock(5);
 
     private int days, from, to;
-    private int row = R_DAYS, col;
+    private int mode = SUMMARY, line = L_DAYS, col;
+    private int dRow, dCol;   // the days page: row 0 = the seven days, 1 = the presets, 2 = Done
     private long shakeAt;
+    private String message = "";
 
     WindowEditor(Context c, @Nullable ScreenTime.Window w, Host host) {
         super(c);
@@ -46,21 +45,11 @@ final class WindowEditor extends View {
         days = w != null ? w.days : 0b0011111;
         from = w != null ? w.from : 7 * 60;
         to = w != null ? w.to : 9 * 60;
-        k = c.getResources().getDisplayMetrics().widthPixels / 1920f;
-        setFocusable(true);
-        plate.setColor(0xF2141416);
-        edge.setStyle(Paint.Style.STROKE);
-        edge.setStrokeWidth(Math.max(1f, 1.5f * k));
-        edge.setColor(0x38FFFFFF);
-        head = Theme.font(c, 44 * k, 700);
-        head.setTextAlign(Paint.Align.CENTER);
-        big = Theme.font(c, 28 * k, 700);
-        big.setTextAlign(Paint.Align.CENTER);
-        mid = Theme.font(c, 30 * k, 400);
-        mid.setColor(0xB3FFFFFF);
-        small = Theme.font(c, 24 * k, 400);
-        small.setTextAlign(Paint.Align.CENTER);
-        small.setColor(0x99FFFFFF);
+        // a new window is usually fine as it is: start on Save
+        if (!existing) {
+            line = L_BUTTONS;
+            col = 0;
+        }
     }
 
     /** "Mon Tue Wed Thu Fri", or "Every day": the days of a window, in the language in use. */
@@ -87,139 +76,180 @@ final class WindowEditor extends View {
     // ---- keys ---------------------------------------------------------------------------------------------------
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
-        return onKey(e) || super.dispatchKeyEvent(e);
-    }
-
     boolean onKey(KeyEvent e) {
         int kc = e.getKeyCode();
-        if (kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN || kc == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
+        if (isVolume(kc)) return false;
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-        boolean ok = kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_NUMPAD_ENTER;
-        boolean back = kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_ESCAPE;
-        boolean stepping = (row == R_FROM || row == R_TO) && (kc == KeyEvent.KEYCODE_DPAD_LEFT || kc == KeyEvent.KEYCODE_DPAD_RIGHT);
-        if (e.getRepeatCount() > 0 && !stepping) return true;   // only the times speed up when held
-        if (back) {
-            host.onCancel();
-            return true;
-        }
-        int buttons = existing ? 3 : 2;   // Save, (Delete,) Cancel
-        if (kc == KeyEvent.KEYCODE_DPAD_UP) {
-            row = Math.max(R_DAYS, row - 1);
-            col = Math.min(col, rowSize(buttons) - 1);
-        } else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) {
-            row = Math.min(R_BUTTONS, row + 1);
-            col = Math.min(col, rowSize(buttons) - 1);
-        } else if (kc == KeyEvent.KEYCODE_DPAD_LEFT || kc == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            int dir = kc == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;
-            if (row == R_FROM) from = Math.floorMod(from + dir * STEP, DAY);
-            else if (row == R_TO) to = Math.floorMod(to + dir * STEP, DAY);
-            else col = Math.max(0, Math.min(rowSize(buttons) - 1, col + dir));
-        } else if (ok) {
-            press(buttons);
-        }
+        boolean wheel = (mode == FROM || mode == TO) && (kc == KeyEvent.KEYCODE_DPAD_UP || kc == KeyEvent.KEYCODE_DPAD_DOWN);
+        if (e.getRepeatCount() > 0 && !wheel) return true;   // only the wheels keep turning when held
+        message = "";
+        boolean ok = isOk(kc), back = isBack(kc);
+        if (mode == SUMMARY) summaryKey(kc, ok, back);
+        else if (mode == DAYS) daysKey(kc, ok, back);
+        else timeKey(e, ok, back);
         invalidate();
         return true;
     }
 
-    private int rowSize(int buttons) {
-        return row == R_DAYS ? 7 : row == R_PRESETS ? PRESETS.length : row == R_BUTTONS ? buttons : 1;
+    private int buttons() {
+        return existing ? 3 : 2;   // Save, (Delete,) Cancel
     }
 
-    private void press(int buttons) {
-        if (row == R_DAYS) days ^= 1 << col;
-        else if (row == R_PRESETS) days = PRESETS[col];
-        else if (row == R_BUTTONS) {
-            // the buttons: Save, Delete (only for a window that exists), Cancel
-            int which = col == 0 ? 0 : col == buttons - 1 ? 2 : 1;
-            if (which == 0) {
-                if ((days & 0x7F) == 0) shakeAt = SystemClock.uptimeMillis();   // a window with no day is nothing
-                else host.onSave(new ScreenTime.Window(days & 0x7F, from, to));
-            } else if (which == 1) host.onDelete();
-            else host.onCancel();
+    private void summaryKey(int kc, boolean ok, boolean back) {
+        if (back) {
+            host.onCancel();
+        } else if (kc == KeyEvent.KEYCODE_DPAD_UP) {
+            line = Math.max(L_DAYS, line - 1);
+            col = Math.min(col, line == L_BUTTONS ? buttons() - 1 : 0);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+            line = Math.min(L_BUTTONS, line + 1);
+            col = Math.min(col, line == L_BUTTONS ? buttons() - 1 : 0);
+        } else if (line == L_BUTTONS && kc == KeyEvent.KEYCODE_DPAD_LEFT) {
+            col = Math.max(0, col - 1);
+        } else if (line == L_BUTTONS && kc == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            col = Math.min(buttons() - 1, col + 1);
+        } else if (ok) {
+            if (line == L_DAYS) {
+                mode = DAYS;
+                dRow = 0;
+                dCol = 0;
+            } else if (line == L_FROM || line == L_TO) {
+                mode = line == L_FROM ? FROM : TO;
+                spinner.set(line == L_FROM ? from : to);
+            } else {
+                // Save, Delete (only for a window that exists), Cancel
+                int which = col == 0 ? 0 : col == buttons() - 1 ? 2 : 1;
+                if (which == 0) {
+                    if ((days & 0x7F) == 0) {   // a window with no day is nothing
+                        shakeAt = SystemClock.uptimeMillis();
+                        message = L10n.t("Choose at least one day");
+                    } else host.onSave(new ScreenTime.Window(days & 0x7F, from, to));
+                } else if (which == 1) host.onDelete();
+                else host.onCancel();
+            }
         }
+    }
+
+    private void daysKey(int kc, boolean ok, boolean back) {
+        if (back) {
+            mode = SUMMARY;
+        } else if (kc == KeyEvent.KEYCODE_DPAD_UP) {
+            dRow = Math.max(0, dRow - 1);
+            dCol = Math.min(dCol, dRow == 0 ? 6 : dRow == 1 ? PRESETS.length - 1 : 0);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_DOWN) {
+            dRow = Math.min(2, dRow + 1);
+            dCol = Math.min(dCol, dRow == 0 ? 6 : dRow == 1 ? PRESETS.length - 1 : 0);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_LEFT) {
+            dCol = Math.max(0, dCol - 1);
+        } else if (kc == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            dCol = Math.min(dRow == 0 ? 6 : dRow == 1 ? PRESETS.length - 1 : 0, dCol + 1);
+        } else if (ok) {
+            if (dRow == 0) days ^= 1 << dCol;
+            else if (dRow == 1) days = PRESETS[dCol];
+            else mode = SUMMARY;
+        }
+    }
+
+    private void timeKey(KeyEvent e, boolean ok, boolean back) {
+        if (back) mode = SUMMARY;   // leaves the time as it was
+        else if (ok) {
+            if (mode == FROM) from = spinner.total();
+            else to = spinner.total();
+            mode = SUMMARY;
+        } else spinner.key(e);
     }
 
     // ---- drawing ------------------------------------------------------------------------------------------------
 
-    private static float centreY(Paint p, float y) {
-        return y - (p.ascent() + p.descent()) / 2;
-    }
-
-    private void chip(Canvas c, RectF r, String label, boolean focused, boolean chosen) {
-        float rad = r.height() / 2;
-        shape.setStyle(Paint.Style.FILL);
-        shape.setColor(focused ? 0xFFFFFFFF : chosen ? 0x38FFFFFF : 0x1FFFFFFF);
-        c.drawRoundRect(r, rad, rad, shape);
-        if (chosen && !focused) {
-            shape.setStyle(Paint.Style.STROKE);
-            shape.setStrokeWidth(Math.max(1f, 2f * k));
-            shape.setColor(0xCCFFFFFF);
-            c.drawRoundRect(r, rad, rad, shape);
-        }
-        big.setColor(focused ? 0xFF111114 : 0xD9FFFFFF);
-        c.drawText(label, r.centerX(), centreY(big, r.centerY()), big);
-    }
-
     @Override
     protected void onDraw(Canvas c) {
-        int w = getWidth(), h = getHeight();
-        float cw = 1100 * k, ch = 700 * k, left = (w - cw) / 2f, top = (h - ch) / 2f;
-        RectF card = new RectF(left, top, left + cw, top + ch);
-        c.drawRoundRect(card, 40 * k, 40 * k, plate);
-        c.drawRoundRect(card, 40 * k, 40 * k, edge);
-        float cx = card.centerX(), bh = 68 * k;
-        c.drawText(L10n.t("Free window"), cx, card.top + 96 * k, head);
-        // the days
-        float dw = 96 * k, gap = 12 * k, x = cx - (7 * dw + 6 * gap) / 2f, y = card.top + 150 * k;
+        RectF card = plate(c, 1240, 720);
+        float cx = card.centerX();
         float shake = 0;
         long since = SystemClock.uptimeMillis() - shakeAt;
         if (shakeAt != 0 && since < 420) {
             shake = (float) (Math.sin(since / 35.0) * 18 * k * (1 - since / 420.0));
             postInvalidateOnAnimation();
         }
-        for (int d = 0; d < 7; d++) {
-            chip(c, new RectF(x + shake, y, x + shake + dw, y + bh), dayName(d), row == R_DAYS && col == d, (days & (1 << d)) != 0);
-            x += dw + gap;
-        }
-        // the presets
-        float[] pw = new float[PRESETS.length];
-        float total = 0;
-        for (int i = 0; i < pw.length; i++) {
-            pw[i] = big.measureText(L10n.t(PRESET_NAMES[i])) + 56 * k;
-            total += pw[i] + (i > 0 ? gap : 0);
-        }
-        x = cx - total / 2f;
-        y = card.top + 240 * k;
-        for (int i = 0; i < pw.length; i++) {
-            chip(c, new RectF(x, y, x + pw[i], y + bh), L10n.t(PRESET_NAMES[i]), row == R_PRESETS && col == i, (days & 0x7F) == PRESETS[i]);
-            x += pw[i] + gap;
-        }
-        // from and to
-        timeRow(c, card, L10n.t("From"), time(from), card.top + 350 * k, row == R_FROM);
-        timeRow(c, card, L10n.t("To"), time(to), card.top + 440 * k, row == R_TO);
-        if (from == to) c.drawText(L10n.t("Same time twice means the whole day"), cx, card.top + 506 * k, small);
-        // the buttons
-        String[] names = existing ? new String[]{L10n.t("Save"), L10n.t("Delete"), L10n.t("Cancel")} : new String[]{L10n.t("Save"), L10n.t("Cancel")};
-        float bw = 200 * k;
-        x = cx - (names.length * bw + (names.length - 1) * gap) / 2f;
-        y = card.top + 540 * k;
-        for (int i = 0; i < names.length; i++) {
-            chip(c, new RectF(x, y, x + bw, y + bh), names[i], row == R_BUTTONS && col == i, false);
-            x += bw + gap;
-        }
-        c.drawText(L10n.t("Up and down to move, left and right to change, OK to choose"), cx, card.top + 664 * k, small);
+        if (mode == SUMMARY) drawSummary(c, card, cx, shake);
+        else if (mode == DAYS) drawDays(c, card, cx);
+        else drawTime(c, card, cx);
     }
 
-    private void timeRow(Canvas c, RectF card, String label, String value, float y, boolean focused) {
-        float lx = card.left + 200 * k;
-        mid.setTextAlign(Paint.Align.LEFT);
-        c.drawText(label, lx, centreY(mid, y), mid);
-        RectF r = new RectF(card.centerX() - 40 * k, y - 36 * k, card.right - 200 * k, y + 36 * k);
-        shape.setStyle(Paint.Style.FILL);
+    private void hint(Canvas c, RectF card, String text) {
+        c.drawText(fit(text, small, card.width() - 100 * k), card.centerX(), card.bottom - 34 * k, small);
+    }
+
+    /** A line of the summary: its name on the left, its value on the right, a chevron when OK opens it. */
+    private void summaryLine(Canvas c, RectF r, String name, String value, boolean focused) {
+        shape.setStyle(android.graphics.Paint.Style.FILL);
         shape.setColor(focused ? 0xFFFFFFFF : 0x1FFFFFFF);
-        c.drawRoundRect(r, 36 * k, 36 * k, shape);
-        big.setColor(focused ? 0xFF111114 : 0xD9FFFFFF);
-        c.drawText("‹   " + value + "   ›", r.centerX(), centreY(big, r.centerY()), big);
+        c.drawRoundRect(r, 34 * k, 34 * k, shape);
+        big.setTextAlign(android.graphics.Paint.Align.LEFT);
+        big.setColor(focused ? DARK_TEXT : 0xB3FFFFFF);
+        c.drawText(name, r.left + 40 * k, centreY(big, r.centerY()), big);
+        big.setTextAlign(android.graphics.Paint.Align.RIGHT);
+        big.setColor(focused ? DARK_TEXT : Theme.WHITE);
+        c.drawText(fit(value, big, r.width() - 300 * k), r.right - 76 * k, centreY(big, r.centerY()), big);
+        big.setColor(focused ? 0x99111114 : 0x80FFFFFF);
+        big.setTextAlign(android.graphics.Paint.Align.CENTER);
+        c.drawText("›", r.right - 40 * k, centreY(big, r.centerY()), big);
+        big.setColor(Theme.WHITE);
+    }
+
+    private void drawSummary(Canvas c, RectF card, float cx, float shake) {
+        c.drawText(L10n.t("Free window"), cx, card.top + 96 * k, head);
+        c.drawText(L10n.t("When the TV can be used without the code"), cx, card.top + 148 * k, mid);
+        float w = 940 * k, h = 82 * k, x = cx - w / 2, y = card.top + 200 * k;
+        summaryLine(c, new RectF(x + shake, y, x + shake + w, y + h), L10n.t("Days"), daysLabel(days), mode == SUMMARY && line == L_DAYS);
+        y += h + 16 * k;
+        summaryLine(c, new RectF(x, y, x + w, y + h), L10n.t("From"), time(from), line == L_FROM);
+        y += h + 16 * k;
+        summaryLine(c, new RectF(x, y, x + w, y + h), L10n.t("To"), time(to), line == L_TO);
+        y += h + 24 * k;
+        if (!message.isEmpty()) c.drawText(message, cx, y + 10 * k, mid);
+        else if (from == to) c.drawText(L10n.t("Same time twice means the whole day"), cx, y + 10 * k, small);
+        y += 30 * k;
+        String[] names = existing ? new String[]{L10n.t("Save"), L10n.t("Delete"), L10n.t("Cancel")} : new String[]{L10n.t("Save"), L10n.t("Cancel")};
+        float bw = 260 * k, gap = 20 * k, bx = cx - (names.length * bw + (names.length - 1) * gap) / 2f;
+        for (int i = 0; i < names.length; i++) {
+            tile(c, new RectF(bx, y, bx + bw, y + 70 * k), names[i], line == L_BUTTONS && col == i, false, big, true);
+            bx += bw + gap;
+        }
+        hint(c, card, L10n.t("Arrows choose, OK changes"));
+    }
+
+    private void drawDays(Canvas c, RectF card, float cx) {
+        c.drawText(L10n.t("Which days?"), cx, card.top + 96 * k, head);
+        c.drawText(L10n.t("OK ticks a day"), cx, card.top + 148 * k, mid);
+        float dw = 128 * k, dh = 150 * k, gap = 14 * k, x = cx - (7 * dw + 6 * gap) / 2f, y = card.top + 200 * k;
+        for (int d = 0; d < 7; d++) {
+            RectF r = new RectF(x, y, x + dw, y + dh);
+            boolean on = (days & (1 << d)) != 0;
+            tile(c, r, dayName(d), dRow == 0 && dCol == d, on, big, false);
+            // a tick under the name when the day is in: a clear yes or no without reading colours
+            big.setColor(dRow == 0 && dCol == d ? DARK_TEXT : 0xE6FFFFFF);
+            c.drawText(on ? "✓" : "–", r.centerX(), r.bottom - 34 * k, big);
+            big.setColor(Theme.WHITE);
+            x += dw + gap;
+        }
+        float pw = 300 * k;
+        x = cx - (PRESETS.length * pw + (PRESETS.length - 1) * gap) / 2f;
+        y += dh + 36 * k;
+        for (int i = 0; i < PRESETS.length; i++) {
+            tile(c, new RectF(x, y, x + pw, y + 70 * k), L10n.t(PRESET_NAMES[i]), dRow == 1 && dCol == i, (days & 0x7F) == PRESETS[i], big, true);
+            x += pw + gap;
+        }
+        y += 70 * k + 36 * k;
+        tile(c, new RectF(cx - 150 * k, y, cx + 150 * k, y + 70 * k), L10n.t("Done"), dRow == 2, false, big, true);
+        hint(c, card, L10n.t("Arrows choose, OK confirms"));
+    }
+
+    private void drawTime(Canvas c, RectF card, float cx) {
+        c.drawText(mode == FROM ? L10n.t("From what time?") : L10n.t("Until what time?"), cx, card.top + 96 * k, head);
+        c.drawText(L10n.t("Hours and minutes"), cx, card.top + 148 * k, mid);
+        spinner.draw(this, c, cx, card.top + 365 * k);
+        tile(c, new RectF(cx - 190 * k, card.top + 540 * k, cx + 190 * k, card.top + 604 * k), L10n.t("OK to continue"), true, false, big, true);
+        hint(c, card, L10n.t("Up and down turn the number, left and right switch"));
     }
 }

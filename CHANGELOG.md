@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.4 (16 December 2026)
+
+### What's new
+
+- **Screen time, made for the remote:** no more setting time with left and right in single minutes. Choices are big tiles (15 min, 30 min, 1 h, 2 h, other time, rest of the day) and the focused one is solid white. "Other time" is two number wheels, hours and minutes, turned with up and down (left and right switch wheels, or just type the digits). Free windows are a short summary of Days, From and To: OK on a line opens only that line (day tiles with presets Weekdays, Weekend, Every day, or the same two wheels for the time), and a new window already starts as weekdays 7:00 to 9:00.
+
 ## 1.5.3 (15 December 2026)
 
 ### What's new
