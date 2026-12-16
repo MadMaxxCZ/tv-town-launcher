@@ -51,6 +51,7 @@ final class UnlockPanel extends TvCard {
     private static final int R_SCOPE = 0, R_GRID1 = 1, R_GRID2 = 2, R_FOOT = 3;   // the rows of PICK
     private static final int MAX_CODE = 8;
     private static final long SHAKE_MS = 420;
+    private static final long PAD_MS = 260, PAUSE_MS = 450;   // the dots filled in after OK: slow enough to watch
 
     private final Host host;
     private final StringBuilder code = new StringBuilder();
@@ -181,7 +182,7 @@ final class UnlockPanel extends TvCard {
             if (paddedDots < MAX_CODE) {
                 paddedDots++;
                 invalidate();
-                postDelayed(this, 90);
+                postDelayed(this, paddedDots < MAX_CODE ? PAD_MS : PAUSE_MS);   // a short rest on the full row, then the check
             } else {
                 String typed = submitting;
                 submitting = null;
@@ -269,7 +270,7 @@ final class UnlockPanel extends TvCard {
             } else {
                 submitting = typed;
                 paddedDots = typed.length();
-                postDelayed(padStep, 90);
+                postDelayed(padStep, PAD_MS);
             }
         }
     }
