@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.7 (17 December 2026)
+
+### What's fixed
+
+- **The lock card inside TV Town takes the remote's buttons itself:** it could happen that the screen behind the card (the home page) was steered instead of the card, because that screen had taken the focus. The card now gets every button first, whatever has the focus (volume still goes to the TV).
+
 ## 1.5.6 (16 December 2026)
 
 ### What's new

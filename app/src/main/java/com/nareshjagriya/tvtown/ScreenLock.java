@@ -319,6 +319,7 @@ final class ScreenLock {
         }
         Holder h = new Holder(a, card, longOk);
         shown = h;
+        takeKeys(a, h);
         root.addView(h, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         card.requestFocus();
     }
@@ -329,7 +330,46 @@ final class ScreenLock {
         return h != null && h.isAttachedToWindow() && h.getContext() == a;
     }
 
+    // The card takes the remote's keys whatever has the focus: TV Town's screens grab it back now and then, and then
+    // the screen behind the card was the one being steered. So the window's own key callback asks the card first.
+    @Nullable
+    private static android.view.Window keyWindow;
+    @Nullable
+    private static android.view.Window.Callback keyOriginal;
+
+    private static void takeKeys(Activity a, Holder h) {
+        giveKeysBack();
+        android.view.Window w = a.getWindow();
+        final android.view.Window.Callback orig = w.getCallback();
+        if (orig == null) return;
+        android.view.Window.Callback proxy = (android.view.Window.Callback) java.lang.reflect.Proxy.newProxyInstance(
+                android.view.Window.Callback.class.getClassLoader(), new Class[]{android.view.Window.Callback.class},
+                (p, m, args) -> {
+                    if ("dispatchKeyEvent".equals(m.getName()) && args != null && args.length == 1 && shown == h && h.isAttachedToWindow()
+                            && h.take((KeyEvent) args[0])) {
+                        return true;
+                    }
+                    try {
+                        return m.invoke(orig, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause() == null ? e : e.getCause();
+                    }
+                });
+        keyWindow = w;
+        keyOriginal = orig;
+        w.setCallback(proxy);
+    }
+
+    private static void giveKeysBack() {
+        android.view.Window w = keyWindow;
+        android.view.Window.Callback orig = keyOriginal;
+        keyWindow = null;
+        keyOriginal = null;
+        if (w != null && orig != null) w.setCallback(orig);
+    }
+
     private static void drop() {
+        giveKeysBack();
         Holder h = shown;
         shown = null;
         if (h != null && h.getParent() instanceof ViewGroup) ((ViewGroup) h.getParent()).removeView(h);
@@ -359,8 +399,8 @@ final class ScreenLock {
             addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         }
 
-        @Override
-        public boolean dispatchKeyEvent(KeyEvent e) {
+        /** Counts a held OK; true when it just ran the long-press action (that key is then used up). */
+        private boolean heldOk(KeyEvent e) {
             int kc = e.getKeyCode();
             if (longOk != null && (kc == KeyEvent.KEYCODE_DPAD_CENTER || kc == KeyEvent.KEYCODE_ENTER || kc == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                 if (e.getAction() == KeyEvent.ACTION_UP) fired = false;
@@ -373,6 +413,19 @@ final class ScreenLock {
                     return true;
                 }
             }
+            return false;
+        }
+
+        /** A key for the card, whatever has the focus: true if taken (everything but volume, which the TV handles). */
+        boolean take(KeyEvent e) {
+            if (TvCard.isVolume(e.getKeyCode())) return false;
+            if (!heldOk(e)) getChildAt(0).dispatchKeyEvent(e);
+            return true;
+        }
+
+        @Override
+        public boolean dispatchKeyEvent(KeyEvent e) {
+            if (heldOk(e)) return true;
             return super.dispatchKeyEvent(e);
         }
     }
