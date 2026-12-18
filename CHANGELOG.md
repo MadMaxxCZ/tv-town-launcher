@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.5.8 (18 December 2026)
+
+### What's fixed
+
+- **Continue watching: a series you took off the row comes back when you watch it again.** "Remove from row" and "Mark watched" used to hide a title for good, so a series you had once cleared (or finished a season of) never showed up again, even half-watched on SkyShowtime. Now it returns as soon as its app lists it as played after you removed it. Titles removed with an older version count as removed two days ago.
+- **Home:** the big picture at the top stays 13.5 seconds instead of 9 before it moves on to the next title.
+- **Trailers behind the top picture:** they now also use a picture-only video (YouTube gives out few files with sound in them now, so many trailers had nothing to play). When one still cannot play, a short message says why, and another says so when Screen time has the TV locked (a locked TV plays no trailers).
+- **Continue watching reads more of what your apps list** (15 entries instead of 8), so a title from an app with a lot of other recent entries is not left out.
+
+## 1.5.7 (17 December 2026)
+
+### What's fixed
+
+- **The lock card inside TV Town takes the remote's buttons itself:** it could happen that the screen behind the card (the home page) was steered instead of the card, because that screen had taken the focus. The card now gets every button first, whatever has the focus (volume still goes to the TV).
+
+## 1.5.6 (16 December 2026)
+
+### What's new
+
+- **The code screen says what it unlocks:** "Unlock SmartTube: 30 min", "Unlock the whole TV: until the end of the day", "Unlocks the TV settings for 5 min" or "The code ends the break early". The time and how-to-unlock screens say it too.
+- **Detailed statistics per day:** in the Overview, OK on a day opens it: how long the TV was on, each app's time, and hour by hour how busy it was (with the app that had most of that hour). OK on an app there shows that app's own hours. The hours are recorded from this version on, so older days have only their totals.
+
+## 1.5.5 (16 December 2026)
+
+### What's fixed
+
+- **Setting a time in a free window:** Down on the number wheels now turns the number down (it used to jump to the button below). "Type the time" is now a tile to the right of the minutes wheel: press Right on the minutes to reach it.
+- **An app's break and daily limit work with any choice:** you can now have an app that always needs the code and also has a break (for example 5 minutes every 55). OK on an app opens its page, where the first row is how it follows the lock (left and right change it), followed by its windows (only for "Own schedule"), break and limit. The phone page shows the break and limit for every app too.
+
+## 1.5.4 (16 December 2026)
+
+### What's new
+
+- **Screen time, made for the remote:** no more setting time with left and right in single minutes. Choices are big tiles (15 min, 30 min, 1 h, 2 h, other time, rest of the day) and the focused one is solid white. "Other time" is two number wheels, hours and minutes, turned with up and down (left and right switch wheels, or just type the digits). There is also a **1 h 30 min** tile and **Type minutes...**: a number pad (use the remote's number keys, or move over the keys and press OK) where you type e.g. 90 and press OK. Free windows are a short summary of Days, From and To: OK on a line opens only that line (day tiles with presets Weekdays, Weekend, Every day, or the same two wheels for the time), and for the time you can also press a number key or choose **Type the time** and type it on a number pad (530 is 5:30, 1530 is 15:30, 7 is 7:00), and a new window already starts as weekdays 7:00 to 9:00.
+
+## 1.5.3 (15 December 2026)
+
+### What's new
+
+- **Screen time, a clearer lock screen:** three plain steps. First choose for how long (15 min, 30 min, 1 h, 2 h, your own, or the rest of the day, and for one app or the whole TV). Then choose how to unlock: **Enter the code** or **Ask a parent**, shown as two big buttons. Then do it. Back always goes one step back, and the parent's phone is still there while the code is waiting. The code row is always eight dots long, and pressing OK fills the rest in before it is checked, so a short code can't be told from a long one. Asking a parent for the rest of the day is asked as that.
+
+## 1.5.2 (15 December 2026)
+
+### What's new
+
+- **Screen time, longer waits after a wrong code:** the first wrong try is free, then every wrong try makes a wait: 2 minutes, 5, 10, 30 and then an hour. The child can still ask the parent's phone while waiting.
+
+## 1.5.1 (15 December 2026)
+
+### What's new
+
+- **Screen time, safer code:** wrong tries make a wait, so the code can't be guessed. The recovery code is gone (nothing to write down): if the code is forgotten, hold OK on the code screen and the parent's phone gets a pop-up with **Allow a new code** / **Deny**. The code is still chosen twice, shown only as dots.
+
+## 1.5 (15 December 2026)
+
+### What's new
+
+- **Screen time (parental lock):** set free windows for the whole TV (e.g. weekdays 7:00–9:00) or for one app, put apps like SmartTube always behind a code, add breaks (e.g. 5 minutes every 55) and a daily limit. Outside the rules a full-screen lock covers the app and pauses the video. The code is a row of arrows on the remote, shown only as dots; after it, choose 15, 30, 60 or 120 minutes, your own number, or until the end of the day. The TV's own settings are locked too, so the lock can't simply be switched off. Customize → Screen time.
+- **Ask a parent:** a child presses OK on the lock without a code and picks the minutes; the parent's phone gets a pop-up from the free ntfy app with Allow / Only 15 min / Deny buttons, and one tap unlocks the TV.
+- **Set it up from your phone:** a hidden page of the phone remote, behind the same code, for the windows, apps, breaks and limits, quick unlocks and today's usage.
+- **Usage overview:** how long the TV and each app were on today and on each of the last 7 days.
+
 ## 1.4 (14 December 2026)
 
 ### What's new

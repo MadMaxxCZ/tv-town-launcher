@@ -1,7 +1,9 @@
 package com.nareshjagriya.tvtown;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,5 +33,12 @@ public class BackupTest {
         assertEquals(-1, Backup.fromJson(null, new JSONObject("{\"app\":\"Other\",\"version\":1,\"files\":{}}")));
         assertEquals(-1, Backup.fromJson(null, new JSONObject("{\"app\":\"TV Town\",\"version\":2,\"files\":{}}")));
         assertEquals(-1, Backup.fromJson(null, new JSONObject("{\"app\":\"TV Town\",\"version\":1}")));
+    }
+
+    @Test
+    public void screenTimeRulesAreBackedUpWithoutTheirSecrets() {
+        assertTrue(Arrays.asList(Backup.FILES).contains("screentime"));
+        assertFalse(Arrays.asList(Backup.FILES).contains("screentime_state"));
+        assertFalse(Arrays.asList(Backup.FILES).contains("screentime_phone"));
     }
 }

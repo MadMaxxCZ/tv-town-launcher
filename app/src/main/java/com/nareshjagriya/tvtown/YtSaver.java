@@ -151,6 +151,23 @@ final class YtSaver {
         return best.getContent();
     }
 
+    /**
+     * An address for a silent trailer: a picture is all that is needed, so a video-only mp4 does (YouTube hands out few
+     * streams with sound in one file now). Up to 720 lines, the sharpest of the mp4s, but under 1080 so the TV is not strained.
+     */
+    static String silentUrl(String videoId) throws Exception {
+        StreamInfo i = StreamInfo.getInfo(yt(), "https://www.youtube.com/watch?v=" + videoId);
+        VideoStream best = null;
+        for (java.util.List<VideoStream> list : java.util.Arrays.asList(i.getVideoStreams(), i.getVideoOnlyStreams())) {
+            for (VideoStream s : list) {
+                if (!s.isUrl() || s.getFormat() == null || !"mp4".equals(s.getFormat().getSuffix()) || s.getHeight() > 720) continue;
+                if (best == null || s.getHeight() > best.getHeight()) best = s;
+            }
+        }
+        if (best == null) throw new IOException("no mp4 picture");
+        return best.getContent();
+    }
+
     /** A pasted link: a video or a playlist. done runs on the main thread, with null when it can't be read. */
     static void read(String link, Consumer<Found> done) {
         background(() -> {

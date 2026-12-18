@@ -31,8 +31,25 @@ final class ServiceRepair {
     public static class Starter extends BroadcastReceiver {
         @Override
         public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) screenTimeBoot(c);
             restore(c);
         }
+    }
+
+    /**
+     * After a restart, moves running Screen time unlocks onto the new uptime clock (ScreenTime.onBoot). Done once per
+     * boot, from whichever of the boot receiver and the helper comes first: moving them again later, by the wall clock,
+     * would let a changed clock stretch an unlock.
+     */
+    static void screenTimeBoot(Context c) {
+        int boot = Settings.Global.getInt(c.getContentResolver(), "boot_count", -1);
+        android.content.SharedPreferences sp = c.getSharedPreferences(MEMORY, Context.MODE_PRIVATE);
+        // Without a boot counter: a TV that has been up for under five minutes has just started.
+        boolean fresh = boot >= 0 ? boot != sp.getInt("boot", -1) : android.os.SystemClock.elapsedRealtime() < 300_000
+                && sp.getLong("boot_at", 0) < System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() - 60_000;
+        if (!fresh) return;
+        sp.edit().putInt("boot", boot).putLong("boot_at", System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()).apply();
+        ScreenTime.onBoot(c);
     }
 
     static void connected(Context c) {

@@ -29,8 +29,8 @@ android {
         applicationId 'com.nareshjagriya.tvtown'
         minSdk 28
         targetSdk 34
-        versionCode 11
-        versionName '1.4'
+        versionCode 20
+        versionName '1.5.8'
         buildConfigField 'String', 'TMDB_API_KEY', "\"${key('tmdb.apiKey')}\""
     }
 
@@ -68,6 +68,16 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        // -Pshots: also renders the lock screens to PNG files (app/build/shots) so they can be looked at (see src/shots)
+        if (project.hasProperty('shots')) {
+            unitTests.includeAndroidResources = true
+            // optional: fetch Robolectric's Android jars from another Maven mirror (-Pshots -PshotsRepo=https://...)
+            if (project.hasProperty('shotsRepo')) unitTests.all { systemProperty 'robolectric.dependency.repo.url', project.property('shotsRepo') }
+        }
+    }
+
+    sourceSets {
+        if (project.hasProperty('shots')) test.java.srcDir 'src/shots/java'
     }
 
     lint {
@@ -94,4 +104,5 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
+    if (project.hasProperty('shots')) testImplementation 'org.robolectric:robolectric:4.14.1'
 }

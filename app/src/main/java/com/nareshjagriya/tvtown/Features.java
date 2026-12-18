@@ -12,6 +12,8 @@ final class Features {
     static final String PHONE = "phone", APPS = "watchapps", YT_SAVE = "ytsave", PAN = "heropan", AUTOBACKUP = "autobackup", TRAILER = "herotrailer", HERO_SKIP = "heroskip";
     /** Parts of TV Town you can hide: their dock button, search results and remote buttons go. */
     static final String SURPRISE = "surprise", MOVIES = "mymovies", MUSIC = "mymusic";
+    /** Screen time: the parental lock (rules and code live in ScreenTime's own files). */
+    static final String SCREEN_TIME = "screentime";
 
     private Features() {
     }

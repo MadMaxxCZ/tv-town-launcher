@@ -22,6 +22,8 @@ final class Trailer {
     private final TextureView view;
     private final Handler main = new Handler(Looper.getMainLooper());
     private static final Map<String, String> addresses = new HashMap<>();   // YouTube id → video address, kept for the session
+    /** Why the last trailer did not play (shown once, since the trailer is an experiment). */
+    volatile String lastError = "";
     private MediaPlayer player;
     private int generation;   // each start is one; a stop (or another start) makes the earlier one's answers count for nothing
 
@@ -42,13 +44,14 @@ final class Trailer {
                     url = addresses.get(youtubeId);
                 }
                 if (url == null) {
-                    url = YtSaver.progressiveUrl(youtubeId);
+                    url = YtSaver.silentUrl(youtubeId);
                     synchronized (addresses) {
                         addresses.put(youtubeId, url);
                     }
                 }
             } catch (Throwable e) {
                 android.util.Log.w("TVTown", "trailer " + youtubeId + ": " + e);
+                lastError = String.valueOf(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 main.post(() -> {
                     if (gen == generation) ended.run();
                 });
@@ -88,6 +91,7 @@ final class Trailer {
             });
             mp.setOnErrorListener((p, what, extra) -> {
                 android.util.Log.w("TVTown", "trailer player " + what + "/" + extra);
+                lastError = "player " + what + "/" + extra;
                 if (gen == generation) ended.run();
                 return true;
             });

@@ -1329,7 +1329,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 for (MyMovies.Video v : all) have.add(v.key());
                 for (MyMovies.Video v : MyMovies.scanStrmFiles(ctx)) if (have.add(v.key())) all.add(v);
             }
-            List<TvTools.Watching> next = TvTools.watchNext(ctx, 8);
+            List<TvTools.Watching> next = TvTools.watchNext(ctx, 15);
             List<Cont> saved = new ArrayList<>();
             for (TvTools.Watching w : TvTools.appWatchlist(ctx, 12)) {
                 Cont ct = new Cont();
@@ -1567,11 +1567,38 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return (ct.pkg == null ? "drive" : ct.pkg) + "|" + (ct.title == null ? "" : ct.title.trim().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * What was taken off the row, each with when ("key<TAB>ms"). It comes back when the title is played again after that
+     * (its app's own "last watched" is newer): a series taken off long ago must not stay hidden for good. Entries kept by
+     * older versions have no time: they count as taken off two days ago.
+     */
+    private java.util.Map<String, Long> contHiddenAt() {
+        java.util.Map<String, Long> m = new java.util.HashMap<>();
+        for (String e : contHidden()) {
+            int tab = e.lastIndexOf('\t');
+            long at = System.currentTimeMillis() - 2 * 86_400_000L;
+            if (tab > 0) {
+                try {
+                    at = Long.parseLong(e.substring(tab + 1));
+                } catch (NumberFormatException ignored) {
+                    // keeps the default
+                }
+            }
+            String key = tab > 0 ? e.substring(0, tab) : e;
+            Long old = m.get(key);
+            if (old == null || at > old) m.put(key, at);
+        }
+        return m;
+    }
+
     private List<Cont> withoutHidden(List<Cont> in) {
-        java.util.Set<String> h = contHidden();
-        if (h.isEmpty()) return in;
+        if (contHidden().isEmpty()) return in;
+        java.util.Map<String, Long> h = contHiddenAt();
         List<Cont> out = new ArrayList<>();
-        for (Cont ct : in) if (!h.contains(contKey(ct))) out.add(ct);
+        for (Cont ct : in) {
+            Long since = h.get(contKey(ct));
+            if (since == null || (ct.at > since && ct.at > 0)) out.add(ct);   // not hidden, or played again since
+        }
         return out;
     }
 
@@ -1746,7 +1773,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             Watched.forget(getContext(), ct.title);
         }
         java.util.Set<String> h = new java.util.HashSet<>(contHidden());
-        h.add(contKey(ct));
+        h.add(contKey(ct) + "\t" + System.currentTimeMillis());
         prefs.edit().putStringSet("cont_hidden", h).apply();
         conts = withoutHidden(conts);
         contAt = Math.max(0, Math.min(contAt, conts.size() - 1));
@@ -1837,6 +1864,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             listener.onResumeFilm(ct.video, ct.from, ct.title);
             return;
         }
+        // an app's own title: the screen-time lock asks first when that app (or the TV) is locked
+        ScreenLock.guard((android.app.Activity) getContext(), ct.pkg, () -> launchContinue(ct));
+    }
+
+    private void launchContinue(Cont ct) {
         Context c = getContext();
         if (ct.intentUri != null && ct.intentUri.startsWith("kodi:")) {   // one of Kodi's own: Kodi opens, then plays it from where you stopped
             String[] part = ct.intentUri.split(":");
@@ -2439,7 +2471,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private int plateZone = -1;
     private Bitmap homeArtOld;
     private long homeFadeAt, heroTurnedAt;
-    private static final long HERO_MS = 9000;
+    private static final long HERO_MS = 13_500;   // 13.5 s: the top picture of Home stays half as long again
 
     /** The picture across the top of Home, down to the apps, then black. */
     private void heroPicture(Canvas c, @Nullable Bitmap under, @Nullable Bitmap art, int alpha) {
@@ -2594,13 +2626,31 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return 255;
     }
 
+    private boolean trailerBlockSaid;
+    private long trailerGateAt;
+    private boolean trailerGate = true;
+
+    /** The screen-time lock says no video while the TV is locked. Asked at most every two seconds: this runs every frame. */
+    private boolean trailerMayPlay() {
+        long now = SystemClock.uptimeMillis();
+        if (now - trailerGateAt > 2000) {
+            trailerGateAt = now;
+            trailerGate = ScreenTime.mayPlay(getContext());
+        }
+        return trailerGate;
+    }
+
     /** Starts the trailer of the title in front once it has stayed a few seconds; stops it when anything else is in the way. */
     private void trailerTick(long now, boolean live, @Nullable Tmdb.Title feat) {
         if (trailer == null) return;
-        boolean want = live && feat != null && Features.on(getContext(), Features.TRAILER) && !Lite.on && !Frost.lighter
+        boolean want = live && feat != null && Features.on(getContext(), Features.TRAILER) && !Lite.on && !Frost.lighter && trailerMayPlay()
                 && (row == Row.ACTIONS || row == Row.TOP || row == Row.APPS) && noOverlay() && !inShelf();
         if (!want) {
             if (trailerKey != null) trailerStop();
+            if (live && feat != null && Features.on(getContext(), Features.TRAILER) && !trailerMayPlay() && !trailerBlockSaid) {
+                trailerBlockSaid = true;
+                message(L10n.t("No trailer: Screen time has the TV locked right now"));
+            }
             return;
         }
         if (feat.trailer == null) {
@@ -2619,7 +2669,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             heroTurnedAt = trailerLiveAt;   // the thermometer counts the trailer's time
             invalidate();
         }, () -> {   // over, or it would not play: on to the next title (an unplayable one is not tried again)
-            if (!trailerLive) trailerFailed.add(k);
+            if (!trailerLive) {
+                trailerFailed.add(k);
+                if (trailerFailed.size() <= 2) message(L10n.t("The trailer could not play: ") + (trailer.lastError.isEmpty() ? "?" : trailer.lastError));   // this is an experiment: say why
+            }
             trailerStop();
             int n = feed().size();
             if (n > 1) posSel = (posSel + 1) % n;
@@ -4334,7 +4387,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             in = pm.getLeanbackLaunchIntentForPackage(pkg);
             if (in == null) in = pm.getLaunchIntentForPackage(pkg);
         }
-        if (in != null) getContext().startActivity(in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        if (in != null) ScreenLock.start((android.app.Activity) getContext(), in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         else openRandom(2);
     }
 
@@ -5731,6 +5784,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Phone remote"), kit.glyph(WheelArt.Glyph.KEY, 38), "f:" + Features.PHONE);
         s.add(GlassSheet.VALUE, L10n.t("Continue watching from apps"), kit.glyph(WheelArt.Glyph.PLAY, 38), "f:" + Features.APPS);
         s.add(GlassSheet.VALUE, L10n.t("Save from YouTube (OK twice)"), kit.glyph(WheelArt.Glyph.DOWN, 38), "f:" + Features.YT_SAVE);
+        // Screen time: one category that is a button (OK asks for the code); its pages are ScreenTimeSettings'
+        screenTime().newVisit();
+        s.addSection(L10n.t("Screen time"), kit.glyph(WheelArt.Glyph.KEY, 34), "st:enter");
+        s.add(GlassSheet.NOTE, L10n.t("Limit when the TV and its apps can be used."), null, null);
+        s.add(GlassSheet.NOTE, L10n.t(ScreenTime.hasCode(c) ? "Press OK and enter the code." : "Press OK to set it up."), null, null);
         s.addSection(L10n.t("Screensaver"), kit.glyph(WheelArt.Glyph.TV, 34));
         s.add(GlassSheet.ACTION, L10n.t("Screensaver"), kit.glyph(WheelArt.Glyph.TV, 38), "dreamapp");
         if (!Screensavers.installed(c, Screensavers.AERIAL))
@@ -5789,6 +5847,36 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 });
             }, "key").start();
         });
+    }
+
+    @Nullable
+    private ScreenTimeSettings screenTime;
+
+    private ScreenTimeSettings screenTime() {
+        if (screenTime == null) screenTime = new ScreenTimeSettings(getContext(), new ScreenTimeSettings.Host() {
+            @Override
+            public GlassKit kit() {
+                return kit;
+            }
+
+            @Override
+            public List<Apps.App> apps() {
+                return apps;
+            }
+
+            @Override
+            public void present(GlassSheet s) {
+                s.layout(getWidth(), getHeight(), 900, 9);
+                sheet = s;
+                invalidate();
+            }
+
+            @Override
+            public void switchOnHelper(GlassSheet s) {
+                activate(s, new GlassSheet.Row(GlassSheet.ACTION, "", null, "helper"));
+            }
+        });
+        return screenTime;
     }
 
     /** Weather: the town typed (on the remote or a phone); an empty answer turns it off. */
@@ -6387,6 +6475,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Context c = getContext();
         if (r.tag == null) return null;
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) return screenTime().value(tag);
         if (tag.startsWith("bt:")) {
             android.bluetooth.BluetoothDevice d = btDevice(tag.substring(3));
             if (d == null) return null;
@@ -6497,6 +6586,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     public void change(GlassSheet s, GlassSheet.Row r, int dir, boolean wrap) {
         Context c = getContext();
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) {
+            screenTime().change(s, tag, dir);
+            return;
+        }
         switch (tag) {
             case "applang": {   // the next language; every screen opens again in it
                 int at = java.util.Arrays.asList(Lang.CODES).indexOf(Lang.chosen());
@@ -6625,6 +6718,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     @Override
     public void activate(GlassSheet s, GlassSheet.Row r) {
         String tag = String.valueOf(r.tag);
+        if (tag.startsWith(ScreenTimeSettings.PREFIX)) {
+            screenTime().activate(s, r);
+            return;
+        }
         if (tag.equals("control")) {
             openControlCenter();
             return;

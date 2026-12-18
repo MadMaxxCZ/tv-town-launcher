@@ -13,6 +13,7 @@ Watch [the video](https://github.com/NareshJagriya/tv-town-launcher/releases/lat
 - [Phone remote](#phone-remote)
 - [YouTube downloads](#youtube-downloads)
 - [Share](#share)
+- [Screen time](#screen-time)
 - [Settings](#settings)
 - [Screensaver](#screensaver)
 
@@ -243,6 +244,32 @@ Move songs and films between your phone and your TV's drive, both ways. No cable
 - **Safe:** nothing is ever replaced, and half-sent files are never left behind.
 
 ![Share](media/screenshots/11-share/share.jpg)
+
+## Screen time
+
+A parental lock for the whole TV and for single apps. Customize → Screen time; the section itself is behind the code.
+
+### Free windows and app locks
+
+Set when the TV is free, for example weekdays 7:00–9:00 and weekends 8:00–19:00. Outside those windows every app needs the code; TV Town itself can still be browsed, but nothing starts from it. Each app can follow the TV, be always free, always need the code (SmartTube stays locked even while the TV is free) or have its own schedule.
+
+### A code nobody can read off the screen
+
+The code is 4–8 presses of the remote's arrows, confirmed with OK. Every press shows the same dot, so children watching the screen can't learn it. The lock screen has three plain steps: choose for how long (15 minutes, 30, 1 hour, 2 hours, your own number or until the end of the day, for this app or the whole TV), choose how to unlock (the code, or ask a parent), then do it. If the code is forgotten, the parent's phone (ntfy) can allow a new one with one tap.
+
+### Breaks and a daily limit
+
+For example 5 minutes every 55, for the whole TV or one app: the video pauses and a countdown with a small tip fills the screen. A daily limit (30 minutes to 6 hours) stops the TV or an app when the day's time is used up. A note in the corner warns a minute or five before.
+
+### Ask a parent
+
+With the free **ntfy** app on the parent's phone (from Google Play), a child presses OK on the lock without a code and picks the minutes. The phone gets a pop-up with **Allow 30 min · Only 15 min · Deny**; one tap and the TV unlocks, nothing to open. Pair the phone by scanning the QR code in Screen time → Parent's phone.
+
+### From your phone, and the overview
+
+A hidden page of the phone remote, behind the same code, sets the windows, apps, breaks and limits, and unlocks or locks with one tap. The overview shows how long the TV and each app were on today and on each of the last 7 days.
+
+The lock runs in the TV Town home helper, which also locks the TV's own settings so it can't simply be switched off. It is made to stop children, not to be unbreakable.
 
 ## Settings
 

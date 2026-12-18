@@ -100,6 +100,8 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
     /** VLC with the resume point (it reports back where you stopped); else whatever plays videos. */
     @Override
     public void onPlay(MyMovies.Video video, long fromMs, String title) {
+        // locked: the card asks for the code in this screen, then the film starts
+        if (!ScreenLock.check(this, null, () -> onPlay(video, fromMs, title))) return;
         if (MyMovies.isStrm(video.name)) {
             playStrm(video, title);
             return;
@@ -187,12 +189,7 @@ public class MyMoviesActivity extends Activity implements MyMoviesView.Listener 
         new Thread(() -> {
             Intent i = DeepLinks.trailer(this, title);
             handler.post(() -> {
-                if (i == null) return;
-                try {
-                    startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (ActivityNotFoundException | SecurityException e) {
-                    Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show();
-                }
+                ScreenLock.start(this, i == null ? null : i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             });
         }, "trailer").start();
     }

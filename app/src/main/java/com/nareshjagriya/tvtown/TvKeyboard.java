@@ -1017,9 +1017,12 @@ final class TvKeyboard extends View {
             remember(text.toString());
             try {
                 if (h.kind == STREAM && h.online != null) TitleActivity.open(a, h.online);
-                else if (h.kind == YOUTUBE) a.startActivity(DeepLinks.youtube(a, h.key));
+                else if (h.kind == YOUTUBE) ScreenLock.start(a, DeepLinks.youtube(a, h.key));
                 else if (h.kind == IN_APP) {
-                    if (!PhoneRemote.searchApp(a, h.key, text.toString().trim())) route(a, new Hit(APP, h.title, ""), h.key);
+                    String words = text.toString().trim();
+                    ScreenLock.guard(a, h.key, () -> {
+                        if (!PhoneRemote.searchApp(a, h.key, words)) route(a, new Hit(APP, h.title, ""), h.key);
+                    });
                 }
                 else route(a, h);
             } catch (android.content.ActivityNotFoundException | SecurityException e) {
@@ -1060,12 +1063,7 @@ final class TvKeyboard extends View {
                 i = new Intent(a, DiscoverActivity.class).putExtra(DiscoverActivity.EXTRA_QUERY, h.title);
                 break;
         }
-        if (i == null) return;
-        try {
-            a.startActivity(i);
-        } catch (android.content.ActivityNotFoundException | SecurityException e) {
-            android.widget.Toast.makeText(a, R.string.not_available, android.widget.Toast.LENGTH_SHORT).show();
-        }
+        ScreenLock.start(a, i);
     }
 
     /** Home pressed: the open keyboard or Search page goes. */

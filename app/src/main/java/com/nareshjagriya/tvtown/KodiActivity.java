@@ -127,7 +127,7 @@ public class KodiActivity extends Activity {
     private void openKodi() {
         Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(KodiLibrary.PKG);
         if (i == null) i = getPackageManager().getLaunchIntentForPackage(KodiLibrary.PKG);
-        if (i != null) startActivity(i);
+        if (i != null) ScreenLock.start(this, i);
         else Toast.makeText(this, "Kodi is not installed.", Toast.LENGTH_LONG).show();
     }
 
