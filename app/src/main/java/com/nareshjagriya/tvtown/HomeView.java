@@ -2471,7 +2471,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private int plateZone = -1;
     private Bitmap homeArtOld;
     private long homeFadeAt, heroTurnedAt;
-    private static final long HERO_MS = 9000;
+    private static final long HERO_MS = 13_500;   // 13.5 s: the top picture of Home stays half as long again
 
     /** The picture across the top of Home, down to the apps, then black. */
     private void heroPicture(Canvas c, @Nullable Bitmap under, @Nullable Bitmap art, int alpha) {
