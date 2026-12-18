@@ -1329,7 +1329,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 for (MyMovies.Video v : all) have.add(v.key());
                 for (MyMovies.Video v : MyMovies.scanStrmFiles(ctx)) if (have.add(v.key())) all.add(v);
             }
-            List<TvTools.Watching> next = TvTools.watchNext(ctx, 8);
+            List<TvTools.Watching> next = TvTools.watchNext(ctx, 15);
             List<Cont> saved = new ArrayList<>();
             for (TvTools.Watching w : TvTools.appWatchlist(ctx, 12)) {
                 Cont ct = new Cont();
@@ -1567,11 +1567,38 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return (ct.pkg == null ? "drive" : ct.pkg) + "|" + (ct.title == null ? "" : ct.title.trim().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * What was taken off the row, each with when ("key<TAB>ms"). It comes back when the title is played again after that
+     * (its app's own "last watched" is newer): a series taken off long ago must not stay hidden for good. Entries kept by
+     * older versions have no time: they count as taken off two days ago.
+     */
+    private java.util.Map<String, Long> contHiddenAt() {
+        java.util.Map<String, Long> m = new java.util.HashMap<>();
+        for (String e : contHidden()) {
+            int tab = e.lastIndexOf('\t');
+            long at = System.currentTimeMillis() - 2 * 86_400_000L;
+            if (tab > 0) {
+                try {
+                    at = Long.parseLong(e.substring(tab + 1));
+                } catch (NumberFormatException ignored) {
+                    // keeps the default
+                }
+            }
+            String key = tab > 0 ? e.substring(0, tab) : e;
+            Long old = m.get(key);
+            if (old == null || at > old) m.put(key, at);
+        }
+        return m;
+    }
+
     private List<Cont> withoutHidden(List<Cont> in) {
-        java.util.Set<String> h = contHidden();
-        if (h.isEmpty()) return in;
+        if (contHidden().isEmpty()) return in;
+        java.util.Map<String, Long> h = contHiddenAt();
         List<Cont> out = new ArrayList<>();
-        for (Cont ct : in) if (!h.contains(contKey(ct))) out.add(ct);
+        for (Cont ct : in) {
+            Long since = h.get(contKey(ct));
+            if (since == null || (ct.at > since && ct.at > 0)) out.add(ct);   // not hidden, or played again since
+        }
         return out;
     }
 
@@ -1746,7 +1773,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             Watched.forget(getContext(), ct.title);
         }
         java.util.Set<String> h = new java.util.HashSet<>(contHidden());
-        h.add(contKey(ct));
+        h.add(contKey(ct) + "\t" + System.currentTimeMillis());
         prefs.edit().putStringSet("cont_hidden", h).apply();
         conts = withoutHidden(conts);
         contAt = Math.max(0, Math.min(contAt, conts.size() - 1));
