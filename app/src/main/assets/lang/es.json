@@ -1012,5 +1012,7 @@
 "Nothing was used this day.": "Ese día no se usó nada.",
 "TV on: %s": "Tele encendida: %s",
 "In front: %s": "En primer plano: %s",
-"By hour": "Por horas"
+"By hour": "Por horas",
+"The trailer could not play: ": "El tráiler no se pudo reproducir: ",
+"No trailer: Screen time has the TV locked right now": "Sin tráiler: Tiempo ante la tele tiene la tele bloqueada ahora"
 }

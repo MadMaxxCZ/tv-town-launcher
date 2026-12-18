@@ -2626,6 +2626,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return 255;
     }
 
+    private boolean trailerBlockSaid;
     private long trailerGateAt;
     private boolean trailerGate = true;
 
@@ -2646,6 +2647,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 && (row == Row.ACTIONS || row == Row.TOP || row == Row.APPS) && noOverlay() && !inShelf();
         if (!want) {
             if (trailerKey != null) trailerStop();
+            if (live && feat != null && Features.on(getContext(), Features.TRAILER) && !trailerMayPlay() && !trailerBlockSaid) {
+                trailerBlockSaid = true;
+                message(L10n.t("No trailer: Screen time has the TV locked right now"));
+            }
             return;
         }
         if (feat.trailer == null) {
@@ -2664,7 +2669,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             heroTurnedAt = trailerLiveAt;   // the thermometer counts the trailer's time
             invalidate();
         }, () -> {   // over, or it would not play: on to the next title (an unplayable one is not tried again)
-            if (!trailerLive) trailerFailed.add(k);
+            if (!trailerLive) {
+                trailerFailed.add(k);
+                if (trailerFailed.size() <= 2) message(L10n.t("The trailer could not play: ") + (trailer.lastError.isEmpty() ? "?" : trailer.lastError));   // this is an experiment: say why
+            }
             trailerStop();
             int n = feed().size();
             if (n > 1) posSel = (posSel + 1) % n;

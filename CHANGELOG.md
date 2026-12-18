@@ -6,6 +6,7 @@
 
 - **Continue watching: a series you took off the row comes back when you watch it again.** "Remove from row" and "Mark watched" used to hide a title for good, so a series you had once cleared (or finished a season of) never showed up again, even half-watched on SkyShowtime. Now it returns as soon as its app lists it as played after you removed it. Titles removed with an older version count as removed two days ago.
 - **Home:** the big picture at the top stays 13.5 seconds instead of 9 before it moves on to the next title.
+- **Trailers behind the top picture:** they now also use a picture-only video (YouTube gives out few files with sound in them now, so many trailers had nothing to play). When one still cannot play, a short message says why, and another says so when Screen time has the TV locked (a locked TV plays no trailers).
 - **Continue watching reads more of what your apps list** (15 entries instead of 8), so a title from an app with a lot of other recent entries is not left out.
 
 ## 1.5.7 (17 December 2026)

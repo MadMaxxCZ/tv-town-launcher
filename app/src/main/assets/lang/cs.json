@@ -1052,5 +1052,7 @@
 "Nothing was used this day.": "Ten den se nic nepoužívalo.",
 "TV on: %s": "TV zapnutá: %s",
 "In front: %s": "V popředí: %s",
-"By hour": "Po hodinách"
+"By hour": "Po hodinách",
+"The trailer could not play: ": "Trailer se nepřehrál: ",
+"No trailer: Screen time has the TV locked right now": "Žádný trailer: Čas u TV má teď televizi zamčenou"
 }
