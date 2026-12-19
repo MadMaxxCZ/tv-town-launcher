@@ -2471,7 +2471,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private int plateZone = -1;
     private Bitmap homeArtOld;
     private long homeFadeAt, heroTurnedAt;
-    private static final long HERO_MS = 13_500;   // 13.5 s: the top picture of Home stays half as long again
+    private static final long HERO_MS = 30_000;   // 30 s: the top picture of Home stays this long
 
     /** The picture across the top of Home, down to the apps, then black. */
     private void heroPicture(Canvas c, @Nullable Bitmap under, @Nullable Bitmap art, int alpha) {
@@ -4097,32 +4097,35 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             return;
         }
         String ov = t.overview == null ? "" : t.overview;
+        if (!t.detailed && detailsAsked.add(t.key())) ensureDetails(t);   // the genres come with the details
         float low = ov.trim().isEmpty() ? 84 * k : 0;   // no story: the name and details sit down by the buttons
+        float up = ov.trim().isEmpty() ? 0 : 84 * k;    // a four-line story: the name and details sit higher, clear of the buttons
         Bitmap logo = t.logoUrl != null ? ImageCache.get(t.logoUrl, this::imageArrived, null, 500) : null;
         if (logoWaiting(t)) {
             // Its logo is on the way: the space stays empty rather than flashing the name in type first.
         } else if (logo != null && logo.getWidth() > 0 && !Frost.darkLogo(logo)) {   // the film's own title art; a dark one wouldn't read, so its name is set instead
             float sc = Math.min(Math.min(620 * k, wide) / logo.getWidth(), 170 * k / logo.getHeight());
             float lw = logo.getWidth() * sc, lh = logo.getHeight() * sc;
-            c.drawBitmap(logo, null, new RectF(x, 650 * k + low - lh, x + lw, 650 * k + low), nImg);
+            c.drawBitmap(logo, null, new RectF(x, 650 * k + low - up - lh, x + lw, 650 * k + low - up), nImg);
         } else {
             fitSize(hTitle, t.title, wide * 0.97f, 88, 48);
-            c.drawText(fit(t.title, hTitle, wide), x, 650 * k + low, hTitle);
+            c.drawText(fit(t.title, hTitle, wide), x, 650 * k + low - up, hTitle);
             hTitle.setTextSize(88 * k);
         }
         List<String> meta = new ArrayList<>();
         if (t.service != null) meta.add(t.service.name);
         meta.add(newLabel(t));
+        meta.add(L10n.t(t.isSeries() ? "Series" : "Movie"));   // a series or a film
         if (t.year > 0) meta.add(String.valueOf(t.year));
         if (!t.genres.isEmpty()) meta.add(t.genres.replace(",", " ·"));
         if (t.runtime > 0) meta.add(t.runtime >= 60 ? t.runtime / 60 + " h " + t.runtime % 60 + L10n.t(" min") : t.runtime + L10n.t(" min"));
-        c.drawText(fit(TextUtils.join(" · ", meta), hMeta, wide), x, 698 * k + low, hMeta);
+        c.drawText(fit(TextUtils.join(" · ", meta), hMeta, wide), x, 698 * k + low - up, hMeta);
         TextPaint tp = new TextPaint(hOver);
-        ov = wholeWords(ov, tp, Math.round(wide), 2);
-        StaticLayout sl = StaticLayout.Builder.obtain(ov, 0, ov.length(), tp, Math.round(wide)).setMaxLines(2)
+        ov = wholeWords(ov, tp, Math.round(wide), 4);
+        StaticLayout sl = StaticLayout.Builder.obtain(ov, 0, ov.length(), tp, Math.round(wide)).setMaxLines(4)
                 .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(4 * k, 1).build();
         c.save();
-        c.translate(x, 712 * k);
+        c.translate(x, 712 * k - up);
         sl.draw(c);
         c.restore();
         float gap = 16 * k, wW = hBtn.measureText(L10n.t("Watch now")) + 112 * k, mW = hBtn.measureText(L10n.t("More info")) + 112 * k;
