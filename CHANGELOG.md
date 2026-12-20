@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.10
+- The top picture on "New and popular" no longer shows old titles (the year is checked on the TV too).
+- Trailer: when JustWatch has none for a title, it is looked up on TMDB; if there is none, a note says so.
+
 ## 1.5.9 (19 December 2026)
 
 ### What's new

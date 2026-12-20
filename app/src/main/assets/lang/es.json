@@ -1014,5 +1014,6 @@
 "In front: %s": "En primer plano: %s",
 "By hour": "Por horas",
 "The trailer could not play: ": "El tráiler no se pudo reproducir: ",
-"No trailer: Screen time has the TV locked right now": "Sin tráiler: Tiempo ante la tele tiene la tele bloqueada ahora"
+"No trailer: Screen time has the TV locked right now": "Sin tráiler: Tiempo ante la tele tiene la tele bloqueada ahora",
+"No trailer found for ": "Sin tráiler para "
 }

@@ -721,7 +721,12 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     /** A Discover kind on your apps: a few of each app's films and series, in turn. */
+    private final java.util.Set<String> trailerAsked = new java.util.HashSet<>();
+    private int trailerMissSaid;
+
     private List<Tmdb.Title> fromCategory(List<Services.Service> mine, Tmdb.Category cat) {
+        int minYear = cat.sinceDays > 0 ? java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                - (int) (cat.sinceDays / 365) - 1 : 0;   // JustWatch's year filter lets old titles through now and then
         List<Tmdb.Title> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Services.Service s : mine) {
@@ -731,7 +736,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                     if (p == null) continue;
                     int n = 0;
                     for (Tmdb.Title t : p.titles) {
-                        if (n >= 3 || t.backdropPath == null || !seen.add(t.key())) continue;
+                        if (n >= 3 || t.backdropPath == null || (minYear > 0 && t.year > 0 && t.year < minYear) || !seen.add(t.key())) continue;
                         if (t.service == null) t.service = s;
                         out.add(t);
                         n++;
@@ -2655,6 +2660,15 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }
         if (feat.trailer == null) {
             if (!feat.detailed && detailsAsked.add(feat.key())) ensureDetails(feat);   // the trailer's id comes with the details
+            else if (feat.detailed && trailerAsked.add(feat.key())) {   // JustWatch had none: TMDB may
+                work.execute(() -> {
+                    Catalog.findTrailer(getContext(), feat);
+                    main.post(() -> {
+                        if (feat.trailer == null && trailerMissSaid++ < 2) message(L10n.t("No trailer found for ") + feat.title);
+                        invalidate();
+                    });
+                });
+            }
             if (trailerKey != null) trailerStop();
             return;
         }

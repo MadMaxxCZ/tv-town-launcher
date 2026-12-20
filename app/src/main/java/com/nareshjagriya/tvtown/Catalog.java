@@ -198,6 +198,29 @@ final class Catalog {
         }
     }
 
+    /** A trailer for a JustWatch title that came without one: TMDB's, by its id or else by name and year. */
+    static void findTrailer(Context ctx, Tmdb.Title t) {
+        if (t.trailer != null || !tmdb()) return;
+        try {
+            int id = t.id;
+            if (id <= 0) {
+                int y = t.year;
+                for (Tmdb.Title c : Tmdb.searchType(ctx, t.type, t.title, y)) {
+                    if (c.title.equalsIgnoreCase(t.title)) { id = c.id; break; }
+                }
+            }
+            if (id <= 0) return;
+            Tmdb.Title x = new Tmdb.Title(id, t.type, t.title, "", "", 0, 0, null, null);
+            Tmdb.details(ctx, x);
+            if (x.trailer != null) {
+                t.trailers = x.trailers;
+                t.trailer = x.trailer;
+            }
+        } catch (IOException e) {
+            tmdbFailed(e);
+        }
+    }
+
     /** The title's own logo, or null: the name is then set in type. */
     @Nullable
     static String logo(Context ctx, Tmdb.Title t) {
