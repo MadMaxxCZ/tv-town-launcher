@@ -776,6 +776,20 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         fresh.clear();
         fresh.addAll(got);
         TvTownDream.keepPictures(getContext(), got);
+        if (Features.on(getContext(), Features.TRAILER)) {   // find the first trailers ahead, so the picture need not wait
+            List<Tmdb.Title> ahead = new ArrayList<>(got.subList(0, Math.min(8, got.size())));
+            work.execute(() -> {
+                for (Tmdb.Title t : ahead) {
+                    try {
+                        if (!t.detailed) Catalog.details(getContext(), t);
+                        if (t.trailer == null && trailerAsked.add(t.key())) Catalog.findTrailer(getContext(), t);
+                    } catch (Exception ignored) {
+                        // found when it is its turn
+                    }
+                }
+                main.post(this::invalidate);
+            });
+        }
         freshCards.clear();
         freshPos = Math.max(0, Math.min(freshPos, fresh.size() - 1));
         shiftFrom = shiftTo = freshShift(freshPos);

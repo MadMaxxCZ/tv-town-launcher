@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.11
+- Trailers of the first top pictures are looked up ahead, so a trailer starts as soon as its picture has stayed a few seconds.
+
 ## 1.5.10
 - The top picture on "New and popular" no longer shows old titles (the year is checked on the TV too).
 - Trailer: when JustWatch has none for a title, it is looked up on TMDB; if there is none, a note says so.
