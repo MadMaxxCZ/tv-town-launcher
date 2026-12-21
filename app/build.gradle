@@ -29,8 +29,8 @@ android {
         applicationId 'com.nareshjagriya.tvtown'
         minSdk 28
         targetSdk 34
-        versionCode 23
-        versionName '1.5.11'
+        versionCode 24
+        versionName '1.6.0'
         buildConfigField 'String', 'TMDB_API_KEY', "\"${key('tmdb.apiKey')}\""
     }
 

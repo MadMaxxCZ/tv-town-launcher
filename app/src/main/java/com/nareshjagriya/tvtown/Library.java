@@ -112,6 +112,7 @@ final class Library {
         Entry e = entryFor(ctx, t);
         e.status = status;
         save(ctx, e);
+        Trakt.push(ctx, e);
     }
 
     /** Your rating, 1 to 10 (0 clears it). Rating a title also marks it watched. */
@@ -134,6 +135,37 @@ final class Library {
         e.rating = Math.max(0, Math.min(10, rating));
         if (e.rating > 0) e.status = WATCHED;
         save(ctx, e);
+        Trakt.push(ctx, e);
+    }
+
+    /**
+     * Takes in a title from Trakt without telling Trakt again: new ones are added; an existing one only gains (watched
+     * wins over want, a rating is kept if there is one). True when anything changed.
+     */
+    static boolean importEntry(Context ctx, Entry in) {
+        if (!in.valid()) return false;
+        Entry e = get(ctx, in.key);
+        if (e == null) {
+            e = in;
+            if (e.rating > 0) e.status = WATCHED;
+            save(ctx, e);
+            return true;
+        }
+        boolean changed = false;
+        if (in.status == WATCHED && e.status != WATCHED) {
+            e.status = WATCHED;
+            changed = true;
+        } else if (in.status == WANT && e.status == NONE) {
+            e.status = WANT;
+            changed = true;
+        }
+        if (in.rating > 0 && e.rating == 0) {
+            e.rating = in.rating;
+            e.status = WATCHED;
+            changed = true;
+        }
+        if (changed) save(ctx, e);
+        return changed;
     }
 
     private static Entry entryFor(Context ctx, Tmdb.Title t) {

@@ -558,6 +558,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     /** Loads each item's featured title or video, and New this week. force: reload even fresh data. */
     void refresh(boolean force) {
         long now = System.currentTimeMillis();
+        Trakt.syncSoon(getContext(), false, null);
         if (!freshLoading && (force || fresh.isEmpty() || now - freshLoadedAt > 3 * 3600_000L)) {
             freshLoading = true;
             sourceAsked = topSource(getContext());
@@ -5847,6 +5848,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.ACTION, c.getString(R.string.restore_row), kit.glyph(WheelArt.Glyph.DOWN, 38), "restore");
         s.add(GlassSheet.VALUE, L10n.t("Automatic backup"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "f:" + Features.AUTOBACKUP);
         s.add(GlassSheet.ACTION, c.getString(R.string.tmdb_key_row), kit.glyph(WheelArt.Glyph.KEY, 38), "tmdbkey");
+        s.add(GlassSheet.VALUE, L10n.t("Trakt.tv"), kit.glyph(WheelArt.Glyph.HEART, 38), "trakt");
+        if (Trakt.connected()) s.add(GlassSheet.ACTION, L10n.t("Sign out of Trakt.tv"), kit.glyph(WheelArt.Glyph.KEY, 38), "traktoff");
         s.addSection(L10n.t(Treat.TITLE), kit.glyph(WheelArt.Glyph.HEART, 34)).pane(new Treat(c));   // its own place, last on the left
         s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey");
         s.layoutPage(getWidth(), getHeight(), 1);
@@ -5878,6 +5881,67 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 });
             }, "key").start();
         });
+    }
+
+    /**
+     * Trakt.tv: the app's Client ID and Secret first (typed on a phone, from trakt.tv/oauth/applications), then the sign-in
+     * by code on trakt.tv/activate; once signed in, this takes in the watchlist, the watched films and the ratings.
+     */
+    void openTraktSetup() {
+        Context c = getContext();
+        if (Trakt.connected()) {
+            message(L10n.t("Trakt.tv: bringing your lists up to date"));
+            Trakt.syncSoon(c, true, n -> post(() -> {
+                message(n == 0 ? L10n.t("Trakt.tv: nothing new") : L10n.t("Trakt.tv: titles updated: ") + n);
+                refresh(true);
+            }));
+            return;
+        }
+        if (!Trakt.configured()) {
+            PhoneKeyboard.note = "<p><b>Trakt.tv</b> (free):</p><ol>"
+                    + "<li>Sign in at <a href='https://trakt.tv'>trakt.tv</a>, open <a href='https://trakt.tv/oauth/applications/new'>Your API Apps</a> and choose <i>New Application</i>.</li>"
+                    + "<li>Name: anything. Redirect uri: <code>urn:ietf:wg:oauth:2.0:oob</code>. Save.</li>"
+                    + "<li>Copy the <b>Client ID</b> and paste it below, then tap Send. Then the <b>Client Secret</b>.</li></ol>";
+            listener.onAskText(L10n.t("Trakt.tv Client ID"), L10n.t("Paste the Client ID"), id -> {
+                String a = id == null ? "" : id.trim();
+                if (a.isEmpty()) {
+                    PhoneKeyboard.note = null;
+                    return;
+                }
+                post(() -> listener.onAskText(L10n.t("Trakt.tv Client Secret"), L10n.t("Paste the Client Secret"), sec -> {
+                    PhoneKeyboard.note = null;
+                    String b = sec == null ? "" : sec.trim();
+                    if (b.isEmpty()) return;
+                    Keys.set(Keys.TRAKT_ID, a);
+                    Keys.set(Keys.TRAKT_SECRET, b);
+                    post(this::openTraktSetup);
+                }));
+            });
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Trakt.Code code = Trakt.start();
+                long end = System.currentTimeMillis() + code.expiresIn * 1000L;
+                while (System.currentTimeMillis() < end) {
+                    post(() -> message(L10n.t("On your phone open ") + code.url.replace("https://", "") + L10n.t(" and type ") + code.user));
+                    Thread.sleep(code.interval * 1000L);
+                    int r = Trakt.poll(code);
+                    if (r > 0) {
+                        post(() -> message(L10n.t("Signed in to Trakt.tv")));
+                        Trakt.syncSoon(c, true, n -> post(() -> {
+                            message(L10n.t("Trakt.tv: titles updated: ") + n);
+                            refresh(true);
+                        }));
+                        return;
+                    }
+                    if (r < 0) break;
+                }
+                post(() -> message(L10n.t("Trakt.tv did not sign in. Check the Client ID and Secret, then try again")));
+            } catch (Exception e) {
+                post(() -> message(L10n.t("Trakt.tv could not be reached")));
+            }
+        }, "trakt").start();
     }
 
     @Nullable
@@ -6531,6 +6595,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return c.getString(R.string.mb_free, TvTools.freeMemoryMb(c));
             case "tmdbkey":
                 return c.getString(Tmdb.available() ? R.string.key_added : R.string.key_missing);
+            case "trakt":
+                return Trakt.connected() ? L10n.t("Signed in") : Trakt.configured() ? L10n.t("Not signed in") : L10n.t("Not set up");
             case "herohidden": {
                 int n = heroHidden().size();
                 return n == 0 ? L10n.t("None") : n + L10n.t(" titles");
@@ -6849,6 +6915,13 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return;
             case "tmdbkey":
                 openKeySetup();
+                return;
+            case "trakt":
+                openTraktSetup();
+                return;
+            case "traktoff":
+                Trakt.disconnect();
+                message(L10n.t("Signed out of Trakt.tv"));
                 return;
             case "weather":
                 openWeatherSetup(s);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.0
+- Trakt.tv (Settings): sign in with a code on trakt.tv/activate (the app's Client ID and Secret are added first, typed on a phone). Your Trakt watchlist, watched films and ratings come into My List, and what you save, mark watched or rate here goes to Trakt. It syncs every few hours, or when you tap Trakt.tv. Series: only those saved or rated come across.
+
 ## 1.5.11
 - Trailers of the first top pictures are looked up ahead, so a trailer starts as soon as its picture has stayed a few seconds.
 

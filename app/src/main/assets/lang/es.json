@@ -1015,5 +1015,20 @@
 "By hour": "Por horas",
 "The trailer could not play: ": "El tráiler no se pudo reproducir: ",
 "No trailer: Screen time has the TV locked right now": "Sin tráiler: Tiempo ante la tele tiene la tele bloqueada ahora",
-"No trailer found for ": "Sin tráiler para "
+"No trailer found for ": "Sin tráiler para ",
+"Sign out of Trakt.tv": "Cerrar sesión en Trakt.tv",
+"Signed in": "Sesión iniciada",
+"Not signed in": "Sin iniciar sesión",
+"Not set up": "Sin configurar",
+"Signed out of Trakt.tv": "Sesión cerrada en Trakt.tv",
+"Trakt.tv: bringing your lists up to date": "Trakt.tv: actualizando tus listas",
+"Trakt.tv: nothing new": "Trakt.tv: nada nuevo",
+"Trakt.tv: titles updated: ": "Trakt.tv: títulos actualizados: ",
+"Paste the Client ID": "Pega el Client ID",
+"Paste the Client Secret": "Pega el Client Secret",
+"On your phone open ": "En el móvil abre ",
+" and type ": " y escribe ",
+"Trakt.tv did not sign in. Check the Client ID and Secret, then try again": "No se pudo iniciar sesión en Trakt.tv. Revisa el Client ID y el Secret e inténtalo de nuevo",
+"Trakt.tv could not be reached": "No se puede acceder a Trakt.tv",
+"Signed in to Trakt.tv": "Sesión iniciada en Trakt.tv"
 }

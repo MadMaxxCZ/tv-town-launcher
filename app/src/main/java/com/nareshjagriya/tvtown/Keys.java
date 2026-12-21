@@ -10,6 +10,8 @@ import android.content.SharedPreferences;
 final class Keys {
 
     static final String TMDB = "tmdb";
+    static final String TRAKT_ID = "trakt_id", TRAKT_SECRET = "trakt_secret", TRAKT_ACCESS = "trakt_access",
+            TRAKT_REFRESH = "trakt_refresh", TRAKT_EXPIRES = "trakt_expires";
 
     private Keys() {
     }
@@ -21,6 +23,10 @@ final class Keys {
     static String tmdb() {
         String k = prefs().getString(TMDB, "").trim();
         return k.isEmpty() ? BuildConfig.TMDB_API_KEY.trim() : k;
+    }
+
+    static String get(String which) {
+        return prefs().getString(which, "").trim();
     }
 
     static void set(String which, String key) {
