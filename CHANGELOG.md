@@ -1,10 +1,16 @@
 # Changelog
 
+## 1.6.2 (22 December 2026)
+
+### What's fixed
+
+- **Trakt has its own place in Customize** (Settings → Trakt): sign in, sync now, sign out, and switches for what goes to Trakt and what comes back. In 1.6.1 the Trakt row did nothing when pressed.
+
 ## 1.6.1 (22 December 2026)
 
 ### What's new
 
-- **Trakt, simpler:** no Client Secret any more. Open Settings → Updates and backup → Trakt and type the code on your phone. Signed in from 1.6.0? Sign in once more.
+- **Trakt, simpler:** no Client Secret any more. Open Settings → Trakt and type the code on your phone. Signed in from 1.6.0? Sign in once more.
 - **Trakt's films and series for you** in Discover → New.
 - **"Watched" asks whether you liked it,** and sends both to Trakt.
 - **Episodes are marked for you** when the app says which one you are on: everything before it, earlier seasons included.

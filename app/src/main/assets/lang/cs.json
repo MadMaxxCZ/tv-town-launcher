@@ -1086,5 +1086,16 @@
   "On your phone or computer open": "Na telefonu nebo počítači otevři",
   "and enter the code": "a zadej kód",
   "The code has expired. Go back and try again.": "Kód vypršel. Vrať se a zkus to znovu.",
-  "Trakt didn't answer. Try again later.": "Trakt neodpověděl. Zkus to později."
+  "Trakt didn't answer. Try again later.": "Trakt neodpověděl. Zkus to později.",
+  "Sign in": "Přihlásit",
+  "Sync now": "Synchronizovat teď",
+  "Send what I watch and rate": "Posílat, co vidím a hodnotím",
+  "Mark episodes automatically": "Značit díly automaticky",
+  "Ask if I liked it": "Ptát se, jestli se mi líbilo",
+  "Trakt suggestions in Discover": "Tipy z Traktu v Objevovat",
+  "Bring My List from Trakt": "Stahovat Můj seznam z Traktu",
+  "Sign in to Trakt first": "Nejdřív se přihlas k Traktu",
+  "You are signed in to Trakt": "Už jsi k Traktu přihlášený",
+  "Sign in to Trakt": "Přihlášení k Traktu",
+  "This page closes by itself once you have.": "Potom se tahle stránka sama zavře."
 }

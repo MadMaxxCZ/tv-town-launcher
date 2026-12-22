@@ -40,7 +40,7 @@ final class Backup {
     private static final String APP = "TV Town";
 
     /** The settings files kept; the rest are caches TV Town fills again by itself. */
-    static final String[] FILES = {"home", "features", "topics", "cleanup", "watched", "keys", "kodi", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search", "screentime"};
+    static final String[] FILES = {"home", "features", "topics", "cleanup", "watched", "keys", "kodi", "library", "my_movies", "my_music", "my_music_match", "pick_custom", "save", "save_pictures", "screensaver", "picks_seen", "tvtown_search", "screentime", "trakt_opts"};
 
     /** Not carried to another TV: what belongs to this TV or this copy of TV Town. */
     private static final Set<String> SKIP = new HashSet<>(java.util.Arrays.asList("update_checked", "update_announced"));

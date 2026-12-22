@@ -283,7 +283,7 @@ public class DiscoverActivity extends Activity {
         /** Trakt's suggestions from what you've watched and rated there. Signed out, or no TMDB: no rows. */
         private void forYouOnTrakt(Entry e) {
             Context ctx = getContext();
-            if (!Catalog.tmdb() || !Trakt.connected(ctx)) return;
+            if (!Catalog.tmdb() || !Trakt.connected(ctx) || !Trakt.option(ctx, Trakt.SUGGEST)) return;
             for (String kind : new String[]{"movie", "tv"}) {
                 if (type != 0 && (type == 1) != "movie".equals(kind)) continue;
                 e.rows.add(new Shelf(L10n.t("movie".equals(kind) ? "Trakt · films for you" : "Trakt · series for you"), () -> {

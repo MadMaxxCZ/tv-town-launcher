@@ -42,6 +42,17 @@ final class Trakt {
     private Trakt() {
     }
 
+    /** The switches in Customize → Trakt, all on to begin with. */
+    static final String SEND_WATCHED = "send", EPISODES = "episodes", ASK = "ask", SUGGEST = "suggest", SYNC = "sync";
+
+    static boolean option(Context c, String name) {
+        return c.getSharedPreferences("trakt_opts", Context.MODE_PRIVATE).getBoolean(name, true);
+    }
+
+    static void setOption(Context c, String name, boolean on) {
+        c.getSharedPreferences("trakt_opts", Context.MODE_PRIVATE).edit().putBoolean(name, on).apply();
+    }
+
     /** A sign-in in progress: the code to type, where, and how long it lasts. */
     static final class Code {
         String device, user, url;
@@ -182,6 +193,7 @@ final class Trakt {
     /** Takes in the watchlist, the watched films and your ratings, at most every few hours (force: now). */
     static void syncSoon(Context c, boolean force, @Nullable java.util.function.IntConsumer done) {
         if (!connected(c)) return;
+        if (!force && !option(c, SYNC)) return;
         if (!force && System.currentTimeMillis() - prefs(c).getLong("synced", 0) < SYNC_EVERY_MS) return;
         Context app = c.getApplicationContext();
         SEND.execute(() -> {
@@ -195,6 +207,7 @@ final class Trakt {
                 if (done != null) done.accept(changed);
             } catch (Exception e) {
                 android.util.Log.w("TVTown", "Trakt sync: " + e);   // tried again next time
+                if (done != null) done.accept(-1);
             }
         });
     }
@@ -203,7 +216,7 @@ final class Trakt {
 
     /** Saved to My List (on), or taken off it / watched (off). */
     static void watchlist(Context c, String type, int tmdbId, boolean on) {
-        if (!connected(c) || tmdbId <= 0) return;
+        if (!connected(c) || !option(c, SEND_WATCHED) || tmdbId <= 0) return;
         try {
             JSONObject item = new JSONObject().put("ids", new JSONObject().put("tmdb", tmdbId));
             queue(c, on ? "/sync/watchlist" : "/sync/watchlist/remove",
@@ -215,7 +228,7 @@ final class Trakt {
 
     /** "Watched" was pressed on a film or a series (a series: all its episodes). */
     static void watched(Context c, String type, int tmdbId) {
-        if (!connected(c) || tmdbId <= 0) return;
+        if (!connected(c) || !option(c, SEND_WATCHED) || tmdbId <= 0) return;
         String once = "h:" + type + ":" + tmdbId;
         if (prefs(c).getBoolean(once, false)) return;   // Trakt would count a second play
         try {
@@ -229,7 +242,7 @@ final class Trakt {
 
     /** Your rating out of ten; 0 takes it back. */
     static void rate(Context c, String type, int tmdbId, int rating) {
-        if (!connected(c) || tmdbId <= 0) return;
+        if (!connected(c) || !option(c, SEND_WATCHED) || tmdbId <= 0) return;
         try {
             JSONObject item = new JSONObject().put("ids", new JSONObject().put("tmdb", tmdbId));
             if (rating > 0) item.put("rating", Math.min(10, rating));
@@ -245,7 +258,7 @@ final class Trakt {
      * the earlier seasons only). The series is known by its name; looked up and sent in the background.
      */
     static void sawUpTo(Context c, String show, int season, int episode) {
-        if (!connected(c) || show == null || show.trim().isEmpty() || season < 1 || episode < 0 || season == 1 && episode == 0) return;
+        if (!connected(c) || !option(c, EPISODES) || show == null || show.trim().isEmpty() || season < 1 || episode < 0 || season == 1 && episode == 0) return;
         Context app = c.getApplicationContext();
         String once = "u:" + plain(show) + ":" + season + ":" + episode;
         if (prefs(app).getBoolean(once, false)) return;

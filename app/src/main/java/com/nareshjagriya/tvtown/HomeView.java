@@ -5834,6 +5834,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.ACTION, c.getString(R.string.my_languages), kit.glyph(WheelArt.Glyph.NOTE, 38), "mylangs");
         if (StreamRadar.usable()) s.add(GlassSheet.VALUE, L10n.t("Picks from"), kit.glyph(WheelArt.Glyph.STAR, 38), "picksfrom");
         if (OpenIn.choices(c).size() > 1) s.add(GlassSheet.VALUE, L10n.t("Play films in"), kit.glyph(WheelArt.Glyph.PLAY, 38), "openin");
+        if (Trakt.available()) addTraktSection(s);
         s.addSection(L10n.t("Phone and downloads"), kit.glyph(WheelArt.Glyph.DRIVE, 34));
         s.add(GlassSheet.ACTION, L10n.t("Connect my phone"), kit.glyph(WheelArt.Glyph.KEY, 38), "savephone");
         s.add(GlassSheet.ACTION, L10n.t("Receive files (LocalSend)"), kit.glyph(WheelArt.Glyph.DOWN, 38), "receive");
@@ -5848,10 +5849,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.ACTION, c.getString(R.string.restore_row), kit.glyph(WheelArt.Glyph.DOWN, 38), "restore");
         s.add(GlassSheet.VALUE, L10n.t("Automatic backup"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "f:" + Features.AUTOBACKUP);
         s.add(GlassSheet.ACTION, c.getString(R.string.tmdb_key_row), kit.glyph(WheelArt.Glyph.KEY, 38), "tmdbkey");
-        if (Trakt.available()) s.add(GlassSheet.ACTION, "Trakt", kit.glyph(WheelArt.Glyph.CHECK, 38), "trakt");
-        if (Trakt.connected(c)) s.add(GlassSheet.ACTION, L10n.t("Sign out of Trakt.tv"), kit.glyph(WheelArt.Glyph.KEY, 38), "traktoff");
         s.addSection(L10n.t(Treat.TITLE), kit.glyph(WheelArt.Glyph.HEART, 34)).pane(new Treat(c));   // its own place, last on the left
-        s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey");
+        s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey", "trakt");
         s.layoutPage(getWidth(), getHeight(), 1);
         sheet = s;
     }
@@ -5945,27 +5944,58 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 
-    /** Trakt: shows the code to type at trakt.tv on a phone and waits for it; signed in, OK syncs the lists now. */
+    /** Trakt's own category: the account first, then what goes there and what comes back. */
+    void addTraktSection(GlassSheet s) {
+        s.addSection("Trakt", kit.glyph(WheelArt.Glyph.CHECK, 34));
+        s.add(GlassSheet.ACTION, L10n.t("Sign in"), kit.glyph(WheelArt.Glyph.KEY, 38), "trakt");
+        s.add(GlassSheet.ACTION, L10n.t("Sync now"), kit.glyph(WheelArt.Glyph.REDO, 38), "traktsync");
+        s.add(GlassSheet.VALUE, L10n.t("Send what I watch and rate"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "tk:" + Trakt.SEND_WATCHED);
+        s.add(GlassSheet.VALUE, L10n.t("Mark episodes automatically"), kit.glyph(WheelArt.Glyph.TV, 38), "tk:" + Trakt.EPISODES);
+        s.add(GlassSheet.VALUE, L10n.t("Ask if I liked it"), kit.glyph(WheelArt.Glyph.HEART, 38), "tk:" + Trakt.ASK);
+        s.add(GlassSheet.VALUE, L10n.t("Trakt suggestions in Discover"), kit.glyph(WheelArt.Glyph.STAR, 38), "tk:" + Trakt.SUGGEST);
+        s.add(GlassSheet.VALUE, L10n.t("Bring My List from Trakt"), kit.glyph(WheelArt.Glyph.DOWN, 38), "tk:" + Trakt.SYNC);
+        s.add(GlassSheet.ACTION, L10n.t("Sign out of Trakt.tv"), kit.glyph(WheelArt.Glyph.EYE, 38), "traktoff");
+    }
+
+    private void syncTrakt(GlassSheet s) {
+        Context c = getContext();
+        if (!Trakt.connected(c)) {
+            s.say(L10n.t("Sign in to Trakt first"));
+            return;
+        }
+        s.say(L10n.t("Trakt.tv: bringing your lists up to date"));
+        Trakt.syncSoon(c, true, n -> post(() -> {
+            s.say(n < 0 ? L10n.t("Trakt didn't answer. Try again later.") : n == 0 ? L10n.t("Trakt.tv: nothing new") : L10n.t("Trakt.tv: titles updated: ") + n);
+            if (n > 0) refresh(true);
+            invalidate();
+        }));
+    }
+
+    /** The page with the code to type on a phone. */
+    GlassSheet traktCodeSheet(GlassSheet from, Trakt.Code code) {
+        GlassSheet s = new GlassSheet(kit, L10n.t("Sign in to Trakt"), WheelArt.Glyph.CHECK, "trakt", "");
+        s.add(GlassSheet.NOTE, L10n.t("On your phone or computer open"), null, null);
+        s.add(GlassSheet.NOTE, code.url.replace("https://", ""), null, null);
+        s.add(GlassSheet.NOTE, L10n.t("and enter the code") + "  " + code.user, null, null);
+        s.add(GlassSheet.NOTE, L10n.t("This page closes by itself once you have."), null, null);
+        s.parent = from;
+        s.popupW = 1240;
+        return s;
+    }
+
+    /** Trakt: shows the code to type at trakt.tv on a phone and waits for it. */
     private void openTrakt(GlassSheet from) {
         Context c = getContext();
-        if (Trakt.connected(c)) {   // signed in: bring the lists up to date now
-            from.say(L10n.t("Trakt.tv: bringing your lists up to date"));
-            Trakt.syncSoon(c, true, n -> post(() -> {
-                from.say(n == 0 ? L10n.t("Trakt.tv: nothing new") : L10n.t("Trakt.tv: titles updated: ") + n);
-                refresh(true);
-            }));
+        if (Trakt.connected(c)) {
+            from.say(L10n.t("You are signed in to Trakt"));
+            invalidate();
             return;
         }
         from.say(L10n.t("Asking Trakt for a code…"));
         new Thread(() -> {
             try {
                 Trakt.Code code = Trakt.startSignIn();
-                GlassSheet s = new GlassSheet(kit, "Trakt", WheelArt.Glyph.CHECK, "trakt", "");
-                s.add(GlassSheet.NOTE, L10n.t("On your phone or computer open"), null, null);
-                s.add(GlassSheet.NOTE, code.url, null, null);
-                s.add(GlassSheet.NOTE, L10n.t("and enter the code") + "  " + code.user, null, null);
-                s.parent = from;
-                s.popupW = 1240;
+                GlassSheet s = traktCodeSheet(from, code);
                 post(() -> {
                     if (sheet != from) return;   // closed meanwhile
                     s.layout(getWidth(), getHeight(), 1240, 4);
@@ -6590,6 +6620,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return c.getString(R.string.mb_free, TvTools.freeMemoryMb(c));
             case "tmdbkey":
                 return c.getString(Tmdb.available() ? R.string.key_added : R.string.key_missing);
+            case "trakt":
+                return L10n.t(Trakt.connected(c) ? "Connected" : "Not connected");
             case "herohidden": {
                 int n = heroHidden().size();
                 return n == 0 ? L10n.t("None") : n + L10n.t(" titles");
@@ -6663,6 +6695,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                         : Style.countryName(Style.country());
             default:
                 if (String.valueOf(r.tag).startsWith("f:")) return c.getString(Features.on(c, String.valueOf(r.tag).substring(2)) ? R.string.on : R.string.off);
+                if (String.valueOf(r.tag).startsWith("tk:")) return c.getString(Trakt.option(c, String.valueOf(r.tag).substring(3)) ? R.string.on : R.string.off);
                 if (String.valueOf(r.tag).startsWith("ca:")) return c.getString(continueOn(String.valueOf(r.tag).substring(3)) ? R.string.on : R.string.off);
                 if (r.kind == GlassSheet.CHECK && r.checked && String.valueOf(r.tag).startsWith("item:")) {
                     int i = order().indexOf(String.valueOf(r.tag).substring(5));
@@ -6782,6 +6815,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return;
             }
             default:
+                if (tag.startsWith("tk:")) {   // a Trakt switch
+                    Trakt.setOption(c, tag.substring(3), !Trakt.option(c, tag.substring(3)));
+                    invalidate();
+                    return;
+                }
                 if (tag.startsWith("ca:")) {   // an app's titles in or out of Continue watching
                     toggleContinueApp(tag.substring(3));
                     invalidate();
@@ -6909,9 +6947,17 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case "tmdbkey":
                 openKeySetup();
                 return;
+            case "trakt":
+                openTrakt(s);
+                return;
+            case "traktsync":
+                syncTrakt(s);
+                return;
             case "traktoff":
+                if (!Trakt.connected(getContext())) return;
                 Trakt.disconnect(getContext());
-                message(L10n.t("Signed out of Trakt.tv"));
+                s.say(L10n.t("Signed out of Trakt.tv"));
+                invalidate();
                 return;
             case "weather":
                 openWeatherSetup(s);

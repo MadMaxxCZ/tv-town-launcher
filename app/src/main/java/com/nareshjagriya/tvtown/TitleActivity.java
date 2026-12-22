@@ -503,7 +503,7 @@ public class TitleActivity extends Activity {
                 case B_WATCHED:
                     boolean seen = en != null && en.status == Library.WATCHED;
                     Library.setStatus(ctx, t, seen ? Library.NONE : Library.WATCHED);
-                    asking = !seen;
+                    asking = !seen && Trakt.option(ctx, Trakt.ASK);
                     answer = 0;
                     break;
                 default:
