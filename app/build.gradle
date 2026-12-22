@@ -29,8 +29,8 @@ android {
         applicationId 'com.nareshjagriya.tvtown'
         minSdk 28
         targetSdk 34
-        versionCode 27
-        versionName '1.6.3'
+        versionCode 28
+        versionName '1.7.0'
         buildConfigField 'String', 'TMDB_API_KEY', "\"${key('tmdb.apiKey')}\""
         // Trakt's client id is public by design (the TV signs in with a code, no secret). A public build has none unless
         // it is passed in with -PtraktClientId=..., as the personal "Build CZ" run does.

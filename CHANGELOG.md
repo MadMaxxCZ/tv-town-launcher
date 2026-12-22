@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 (22 December 2026)
+
+### What's new
+
+- **Home, with Trakt:** under Continue watching, down again: new seasons of the series you watch, films for you and series for you (Trakt's suggestions and what's popular there). A new season also leads the top picture. Switch: Settings → Trakt.
+
 ## 1.6.3 (22 December 2026)
 
 ### What's new

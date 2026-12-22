@@ -43,7 +43,7 @@ final class Trakt {
     }
 
     /** The switches in Customize → Trakt, all on to begin with. */
-    static final String SEND_WATCHED = "send", EPISODES = "episodes", ASK = "ask", SUGGEST = "suggest", SYNC = "sync";
+    static final String SEND_WATCHED = "send", EPISODES = "episodes", ASK = "ask", SUGGEST = "suggest", SYNC = "sync", HOME = "home";
 
     static boolean option(Context c, String name) {
         return c.getSharedPreferences("trakt_opts", Context.MODE_PRIVATE).getBoolean(name, true);
@@ -210,6 +210,25 @@ final class Trakt {
                 if (done != null) done.accept(-1);
             }
         });
+    }
+
+    /** What people on Trakt are watching now, as TMDB ids. type: "movie" or "tv". Blocking. */
+    static List<Integer> trending(Context c, String type) throws Exception {
+        boolean tv = "tv".equals(type);
+        JSONArray a = new JSONArray(get(c, "/" + (tv ? "shows" : "movies") + "/trending?limit=20"));
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject t = a.getJSONObject(i).optJSONObject(tv ? "show" : "movie");
+            JSONObject ids = t == null ? null : t.optJSONObject("ids");
+            int id = ids == null ? 0 : ids.optInt("tmdb");
+            if (id > 0) out.add(id);
+        }
+        return out;
+    }
+
+    /** The series you have watched, with their seasons, as Trakt answers. Blocking. */
+    static String watchedShows(Context c) throws Exception {
+        return get(c, "/sync/watched/shows?limit=100");
     }
 
     // ---- writing ---------------------------------------------------------------------------------

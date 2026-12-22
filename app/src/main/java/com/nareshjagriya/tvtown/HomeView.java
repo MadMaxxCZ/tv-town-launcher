@@ -175,7 +175,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Tmdb.Title title_;
     }
 
-    private enum Row { TOP, APPS, ACTIONS, NEW, RANDOM, SIDE, CONT, LIST, NOWP, NOTHING }   // NOTHING: the covers' page when there are none yet   // LIST: My Watchlist, under Continue   // CONT, NOWP: the neon glass look only
+    private enum Row { TOP, APPS, ACTIONS, NEW, RANDOM, SIDE, CONT, PICKS, LIST, NOWP, NOTHING }   // NOTHING: the covers' page when there are none yet   // LIST: My Watchlist, under Continue   // CONT, NOWP: the neon glass look only
 
     private static final class Action {
         final String label, kind;   // kind: play, trailer, info, open, allapps, inputs, discover
@@ -398,6 +398,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             idlePaused = false;
             schedule();
             findContinue();   // the film to continue may have changed while away
+            loadPicks(false);
         }
     }
 
@@ -559,6 +560,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     void refresh(boolean force) {
         long now = System.currentTimeMillis();
         Trakt.syncSoon(getContext(), false, null);
+        loadPicks(force);
         if (!freshLoading && (force || fresh.isEmpty() || now - freshLoadedAt > 3 * 3600_000L)) {
             freshLoading = true;
             sourceAsked = topSource(getContext());
@@ -2108,6 +2110,11 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         java.util.Set<String> no = heroHidden();
         boolean skip = Features.on(getContext(), Features.HERO_SKIP);   // leave out what you have watched or are in the middle of
         java.util.Set<String> done = skip ? seenTitles() : java.util.Collections.emptySet();
+        for (Tmdb.Title t : newSeasons()) {   // a series you watch is back: first, though you have "seen" it
+            if (out.size() >= 3 || no.contains(t.key()) || !once.add(t.title) || t.backdropLarge() == null) continue;
+            all.add(t);
+            out.add(t);
+        }
         for (Tmdb.Title t : fresh) {
             if (out.size() >= FEED_MAX || no.contains(t.key()) || !once.add(t.title)) continue;
             all.add(t);
@@ -2478,6 +2485,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     /** What the label over a title may honestly say. */
     private static String newLabel(Tmdb.Title t) {
+        if (t.airLine != null) return t.airLine;
         String src = topSource(TvTownApp.context());
         if (!src.equals("new") && !src.equals("random")) return topSourceName(src);
         if (src.equals("random")) return L10n.t("Picked for you");
@@ -3006,6 +3014,94 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         return Math.max(0, Math.min(contAt - 2, contRow().size() - 3));
     }
 
+    // ---- Trakt's pages: new seasons, films for you, series for you (HomePicks) ----------------------
+
+    private List<HomePicks.Page> picks = new ArrayList<>();
+    private final List<Integer> pickSel = new ArrayList<>();
+    private int pickAt;            // which of them shows
+    private long picksLoadedAt;
+    private boolean picksLoading;
+
+    private void loadPicks(boolean force) {
+        Context c = getContext().getApplicationContext();
+        if (!HomePicks.wanted(c)) {
+            if (!picks.isEmpty()) showPicks(new ArrayList<>());
+            picksLoadedAt = 0;
+            return;
+        }
+        if (picksLoading || !force && System.currentTimeMillis() - picksLoadedAt < 3 * 3600_000L) return;
+        picksLoading = true;
+        new Thread(() -> {
+            List<HomePicks.Page> got = HomePicks.load(c);
+            post(() -> {
+                picksLoading = false;
+                if (got.isEmpty()) return;   // no answer: what's there stays, and it's asked again next time
+                picksLoadedAt = System.currentTimeMillis();
+                showPicks(got);
+            });
+        }, "picks").start();
+    }
+
+    void showPicks(List<HomePicks.Page> pages) {
+        picks = pages;
+        pickSel.clear();
+        for (int i = 0; i < pages.size(); i++) pickSel.add(0);
+        pickAt = Math.max(0, Math.min(pickAt, pages.size() - 1));
+        if (row == Row.PICKS && pages.isEmpty()) setRow(Row.APPS);
+        invalidate();
+    }
+
+    /** New seasons lead the top picture. */
+    private List<Tmdb.Title> newSeasons() {
+        for (HomePicks.Page p : picks) if (p.seasons) return p.items;
+        return java.util.Collections.emptyList();
+    }
+
+    private Tmdb.Title picked() {
+        HomePicks.Page p = picks.get(pickAt);
+        return p.items.get(Math.max(0, Math.min(pickSel.get(pickAt), p.items.size() - 1)));
+    }
+
+    /** A Trakt title as a cover card. */
+    private Cont pickCard(Tmdb.Title t) {
+        Cont ct = new Cont();
+        ct.title = t.title;
+        ct.pkg = "watchlist";
+        ct.app = picks.get(pickAt).name;
+        ct.image = t.poster();
+        ct.poster = t.poster();
+        ct.line = t.airLine != null ? t.airLine : (t.isSeries() ? L10n.t("Series") : L10n.t("Film")) + (t.year > 0 ? " · " + t.year : "");
+        return ct;
+    }
+
+    // The pages of covers, top to bottom: Continue watching, Trakt's, My Watchlist.
+    private static final int PAGE_CONT = -1, PAGE_LIST = -2;
+
+    private List<Integer> coverPages() {
+        List<Integer> out = new ArrayList<>();
+        if (!conts.isEmpty()) out.add(PAGE_CONT);
+        for (int i = 0; i < picks.size(); i++) out.add(i);
+        if (!watchlist().isEmpty()) out.add(PAGE_LIST);
+        return out;
+    }
+
+    private int coverPage() {
+        return row == Row.CONT ? PAGE_CONT : row == Row.LIST ? PAGE_LIST : pickAt;
+    }
+
+    private void showPage(int page) {
+        if (page == PAGE_CONT) setRow(Row.CONT);
+        else if (page == PAGE_LIST) {
+            listAtW = 0;
+            setRow(Row.LIST);
+        } else {
+            pickAt = page;
+            if (row == Row.PICKS) {   // one Trakt page to the next: it rises like any new page
+                shelfAt = rowChanged = sweepStart = SystemClock.uptimeMillis();
+            } else setRow(Row.PICKS);
+        }
+    }
+
     // ---- My Watchlist: what you saved in TV Town (Want to Watch) and in your apps; finished ones drop off ----
 
     /** One title on the watchlist: from TV Town (an entry) or from an app (a Cont to open). */
@@ -3116,7 +3212,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private final java.util.Set<String> shelfAsked = new java.util.HashSet<>();
 
     private boolean inShelf() {
-        return row == Row.CONT || row == Row.LIST;
+        return row == Row.CONT || row == Row.LIST || row == Row.PICKS && !picks.isEmpty();
     }
 
     /** What the shelf shows for one title: its words, its picture behind, its card. */
@@ -3155,6 +3251,20 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             }
             s.frac = ct.frac;
             s.hint = L10n.t("OK to resume  ·  hold OK for more");
+            return s;
+        }
+        if (row == Row.PICKS && !picks.isEmpty()) {
+            Tmdb.Title t = picked();
+            Shelved s = new Shelved();
+            s.title = t.title;
+            s.app = picks.get(pickAt).name;
+            s.colour = 0xFFED1C24;
+            s.card = t.poster();
+            s.picture = t.backdropLarge();
+            s.line = (t.airLine != null ? t.airLine + " · " : "") + (t.isSeries() ? L10n.t("Series") : L10n.t("Film"))
+                    + (t.year > 0 ? " · " + t.year : "") + (t.rating > 0 ? String.format(Locale.US, " · ★ %.1f", t.rating) : "");
+            s.story = t.overview;
+            s.hint = L10n.t("OK to open");
             return s;
         }
         List<WItem> wl = watchlist();
@@ -3519,20 +3629,21 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     /** Down in the corner: New this week → Continue watching → My Watchlist → the dock (rows with nothing are skipped). */
-    private void coverDown() {   // Continue watching → My Watchlist → the app bar (pages with nothing are skipped)
-        if (row == Row.CONT && !watchlist().isEmpty()) {
-            listAtW = 0;
-            setRow(Row.LIST);
-        } else setRow(Row.APPS);
+    private void coverDown() {   // the next page of covers, then the app bar
+        List<Integer> pages = coverPages();
+        int i = pages.indexOf(coverPage());
+        if (i >= 0 && i < pages.size() - 1) showPage(pages.get(i + 1));
+        else setRow(Row.APPS);
     }
 
     /** Down from the app bar: the first page of covers there is, or the "nothing yet" page. */
     private void openCovers() {
         contAt = 0;
         listAtW = 0;
-        if (!conts.isEmpty()) setRow(Row.CONT);
-        else if (!watchlist().isEmpty()) setRow(Row.LIST);
-        else setRow(Row.NOTHING);
+        for (int i = 0; i < pickSel.size(); i++) pickSel.set(i, 0);
+        List<Integer> pages = coverPages();
+        if (pages.isEmpty()) setRow(Row.NOTHING);
+        else showPage(pages.get(0));
     }
 
     private long barAt;
@@ -3567,9 +3678,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         head.setShadowLayer(8 * k, 0, 2 * k, 0xCC000000);
         small.setShadowLayer(6 * k, 0, 2 * k, 0xCC000000);
         float base = (top - 16) * k;
-        List<Row> pages = new ArrayList<>();
-        if (!conts.isEmpty()) pages.add(Row.CONT);
-        if (!watchlist().isEmpty()) pages.add(Row.LIST);
+        List<Integer> pages = coverPages();
         if (row == Row.NOTHING) {
             c.drawText(L10n.t("Continue watching and My Watchlist"), x0 * k, base, head);
             Paint line = nk.inter(26, 500, 0, Color.WHITE);
@@ -3584,11 +3693,12 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             c.restoreToCount(saved);
             return;
         }
-        boolean cont = row == Row.CONT;
+        boolean cont = row == Row.CONT, trakt = row == Row.PICKS && !picks.isEmpty();
         List<Cont> cr = contRow();
         List<WItem> wl = watchlist();
-        int n = cont ? cr.size() : wl.size(), at = cont ? contAt : listAtW;
-        String name = cont ? L10n.t("Continue watching") : L10n.t("My Watchlist");
+        int n = trakt ? picks.get(pickAt).items.size() : cont ? cr.size() : wl.size();
+        int at = trakt ? pickSel.get(pickAt) : cont ? contAt : listAtW;
+        String name = trakt ? picks.get(pickAt).name : cont ? L10n.t("Continue watching") : L10n.t("My Watchlist");
         c.drawText(name, x0 * k, base, head);
         float hx = x0 * k + head.measureText(name) + 14 * k;
         String cnt = String.valueOf(n);
@@ -3599,9 +3709,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         c.drawRoundRect(pillN, 15.5f * k, 15.5f * k, gFill);
         c.drawText(cnt, pillN.left + 12 * k, base - 3 * k, cp);
         float dx = pillN.right + 16 * k;
-        for (Row pg : pages) {   // which page of covers this is
-            gFill.setColor(pg == row ? Color.WHITE : 0x66FFFFFF);
-            float w = pg == row ? 22 * k : 9 * k;
+        for (int pg : pages) {   // which page of covers this is
+            gFill.setColor(pg == coverPage() ? Color.WHITE : 0x66FFFFFF);
+            float w = pg == coverPage() ? 22 * k : 9 * k;
             c.drawRoundRect(dx, base - 15 * k, dx + w, base - 6 * k, 4.5f * k, 4.5f * k, gFill);
             dx += w + 6 * k;
         }
@@ -3611,8 +3721,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }
         // the same feel as the app bar: the frame glides to the next cover, the row slides after it
         float scrollTo = Math.max(0, at - 5);
-        if (row != floatRowOf) {   // a new page: start in place
-            floatRowOf = row;
+        if (coverPage() != floatPageOf) {   // a new page: start in place
+            floatPageOf = coverPage();
             floatFrom = floatTo = at;
             floatScrollFrom = floatScrollTo = scrollTo;
             floatAt = 0;
@@ -3625,7 +3735,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }
         float pos = floatPos(now), scroll = floatScroll(now);
         if (!Lite.on && now - floatAt < Theme.MOVE_MS) postInvalidateOnAnimation();
-        int last = cont ? n - 1 : n;   // My Watchlist ends with + Add more
+        int last = cont || trakt ? n - 1 : n;   // My Watchlist ends with + Add more
         for (int i = Math.max(0, (int) Math.floor(scroll) - 1); i <= last; i++) {
             float x = x0 + (i - scroll) * (cw + gap);
             if (x > 1920) break;
@@ -3649,7 +3759,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 gFill.setShader(null);   // a soft shadow under each cover, so it stands off the picture
                 gFill.setColor(0x59000000);
                 c.drawRoundRect(r.left + 4 * k, r.top + 10 * k, r.right + 4 * k, r.bottom + 14 * k, 18 * k, 18 * k, gFill);
-                shelfPoster(c, r, cont ? cr.get(i) : asCard(wl.get(i)));
+                shelfPoster(c, r, trakt ? pickCard(picks.get(pickAt).items.get(i)) : cont ? cr.get(i) : asCard(wl.get(i)));
             }
             if (lift > 0.5f) Frost.posterRing(c, r, 18 * k, k);   // the white edge hugs the chosen cover
             else Frost.posterDim(c, r, 18 * k);
@@ -3661,7 +3771,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         c.restoreToCount(saved);
     }
 
-    private Row floatRowOf;
+    private int floatPageOf = Integer.MIN_VALUE;
     private float floatFrom, floatTo, floatScrollFrom, floatScrollTo;
     private long floatAt;
 
@@ -4751,6 +4861,18 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 else if (right) contAt = Math.min(contLast(), contAt + 1);
                 else if (left) contAt = Math.max(0, contAt - 1);
                 return true;
+            case PICKS: {
+                if (picks.isEmpty()) {
+                    setRow(Row.APPS);
+                    return true;
+                }
+                int at2 = pickSel.get(pickAt);
+                if (up) setRow(Row.APPS);
+                else if (down) coverDown();
+                else if (right) pickSel.set(pickAt, Math.min(picks.get(pickAt).items.size() - 1, at2 + 1));
+                else if (left) pickSel.set(pickAt, Math.max(0, at2 - 1));
+                return true;
+            }
             case LIST:
                 if (up) setRow(Row.APPS);
                 else if (down) coverDown();
@@ -4818,6 +4940,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 if (contAt < contRow().size()) openContDetails(contRow().get(contAt));
                 else if (conts.isEmpty() && !Perms.tvListings(getContext()) && getContext() instanceof android.app.Activity)
                     Perms.askTvListings((android.app.Activity) getContext(), true);
+                return true;
+            case PICKS:
+                if (!picks.isEmpty()) TitleActivity.open(getContext(), picked());
                 return true;
             case NOTHING:
                 if (listener != null) listener.onDiscover();
@@ -5952,6 +6077,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Send what I watch and rate"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "tk:" + Trakt.SEND_WATCHED);
         s.add(GlassSheet.VALUE, L10n.t("Mark episodes automatically"), kit.glyph(WheelArt.Glyph.TV, 38), "tk:" + Trakt.EPISODES);
         s.add(GlassSheet.VALUE, L10n.t("Ask if I liked it"), kit.glyph(WheelArt.Glyph.HEART, 38), "tk:" + Trakt.ASK);
+        s.add(GlassSheet.VALUE, L10n.t("New seasons and picks on Home"), kit.glyph(WheelArt.Glyph.FILM, 38), "tk:" + Trakt.HOME);
         s.add(GlassSheet.VALUE, L10n.t("Trakt suggestions in Discover"), kit.glyph(WheelArt.Glyph.STAR, 38), "tk:" + Trakt.SUGGEST);
         s.add(GlassSheet.VALUE, L10n.t("Bring My List from Trakt"), kit.glyph(WheelArt.Glyph.DOWN, 38), "tk:" + Trakt.SYNC);
         s.add(GlassSheet.ACTION, L10n.t("Sign out of Trakt.tv"), kit.glyph(WheelArt.Glyph.EYE, 38), "traktoff");
@@ -6016,6 +6142,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                         post(() -> {
                             if (sheet == s) sheet = from;
                             from.say(L10n.t("Trakt connected"));
+                            loadPicks(true);
                             Trakt.syncSoon(c, true, n -> post(() -> refresh(true)));
                             invalidate();
                         });
@@ -6816,6 +6943,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             default:
                 if (tag.startsWith("tk:")) {   // a Trakt switch
                     Trakt.setOption(c, tag.substring(3), !Trakt.option(c, tag.substring(3)));
+                    if (tag.substring(3).equals(Trakt.HOME)) loadPicks(true);
                     invalidate();
                     return;
                 }
@@ -7198,7 +7326,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
 
     private void setRow(Row r) {
         if (r == row) return;
-        boolean wasCovers = row == Row.CONT || row == Row.LIST || row == Row.NOTHING, covers = r == Row.CONT || r == Row.LIST || r == Row.NOTHING;
+        boolean wasCovers = row == Row.CONT || row == Row.PICKS || row == Row.LIST || row == Row.NOTHING,
+                covers = r == Row.CONT || r == Row.PICKS || r == Row.LIST || r == Row.NOTHING;
         if (covers && !wasCovers) shelfAt = barAt = SystemClock.uptimeMillis();   // the bar turns away, the covers rise
         else if (covers) shelfAt = SystemClock.uptimeMillis();                     // the next page of covers rises
         if (wasCovers && !covers) barAt = SystemClock.uptimeMillis();               // the bar comes back
