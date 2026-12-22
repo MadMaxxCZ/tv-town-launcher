@@ -48,7 +48,7 @@ jobs:
             echo "flags=" >> "$GITHUB_OUTPUT"
           fi
       - name: Test and build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -Ppublic ${{ steps.key.outputs.flags }}
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -Ppublic -PtraktClientId=_aV1Lhk7JsWTRDq5DjEms7pamsaxDDhk-iwIHSoZcc8 ${{ steps.key.outputs.flags }}
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

@@ -15,9 +15,9 @@ Only what a screen needs, over HTTPS:
 - **NASA Image Library, Wikimedia:** screensaver pictures, when you choose those screensavers.
 - **Open-Meteo:** the weather for the town you set.
 - **GitHub:** once a day, whether a newer version is out.
-- **Trakt (only when you connect it, in builds that offer it):** the films and series you mark watched or rate, and the
-  episodes TV Town sees you have watched (series name, season and episode) go to your Trakt account; its suggestions
-  for you come back. Trakt knows these are yours. Choosing Trakt again in Settings disconnects it.
+- **Trakt (only when you connect it, in builds that offer it):** the films and series you save to My List, mark watched or rate, and the
+  episodes TV Town sees you have watched (series name, season and episode) go to your Trakt account; your watchlist, watched films,
+  ratings and its suggestions for you come back. Trakt knows these are yours. Choosing Trakt again in Settings disconnects it.
 
 These services see the request (like any website you visit) but not who you are.
 

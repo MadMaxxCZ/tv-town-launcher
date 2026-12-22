@@ -558,6 +558,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     /** Loads each item's featured title or video, and New this week. force: reload even fresh data. */
     void refresh(boolean force) {
         long now = System.currentTimeMillis();
+        Trakt.syncSoon(getContext(), false, null);
         if (!freshLoading && (force || fresh.isEmpty() || now - freshLoadedAt > 3 * 3600_000L)) {
             freshLoading = true;
             sourceAsked = topSource(getContext());
@@ -721,7 +722,12 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     /** A Discover kind on your apps: a few of each app's films and series, in turn. */
+    private final java.util.Set<String> trailerAsked = new java.util.HashSet<>();
+    private int trailerMissSaid;
+
     private List<Tmdb.Title> fromCategory(List<Services.Service> mine, Tmdb.Category cat) {
+        int minYear = cat.sinceDays > 0 ? java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                - (int) (cat.sinceDays / 365) - 1 : 0;   // JustWatch's year filter lets old titles through now and then
         List<Tmdb.Title> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Services.Service s : mine) {
@@ -731,7 +737,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                     if (p == null) continue;
                     int n = 0;
                     for (Tmdb.Title t : p.titles) {
-                        if (n >= 3 || t.backdropPath == null || !seen.add(t.key())) continue;
+                        if (n >= 3 || t.backdropPath == null || (minYear > 0 && t.year > 0 && t.year < minYear) || !seen.add(t.key())) continue;
                         if (t.service == null) t.service = s;
                         out.add(t);
                         n++;
@@ -771,6 +777,20 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         fresh.clear();
         fresh.addAll(got);
         TvTownDream.keepPictures(getContext(), got);
+        if (Features.on(getContext(), Features.TRAILER)) {   // find the first trailers ahead, so the picture need not wait
+            List<Tmdb.Title> ahead = new ArrayList<>(got.subList(0, Math.min(8, got.size())));
+            work.execute(() -> {
+                for (Tmdb.Title t : ahead) {
+                    try {
+                        if (!t.detailed) Catalog.details(getContext(), t);
+                        if (t.trailer == null && trailerAsked.add(t.key())) Catalog.findTrailer(getContext(), t);
+                    } catch (Exception ignored) {
+                        // found when it is its turn
+                    }
+                }
+                main.post(this::invalidate);
+            });
+        }
         freshCards.clear();
         freshPos = Math.max(0, Math.min(freshPos, fresh.size() - 1));
         shiftFrom = shiftTo = freshShift(freshPos);
@@ -2471,7 +2491,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     private int plateZone = -1;
     private Bitmap homeArtOld;
     private long homeFadeAt, heroTurnedAt;
-    private static final long HERO_MS = 13_500;   // 13.5 s: the top picture of Home stays half as long again
+    private static final long HERO_MS = 30_000;   // 30 s: the top picture of Home stays this long
 
     /** The picture across the top of Home, down to the apps, then black. */
     private void heroPicture(Canvas c, @Nullable Bitmap under, @Nullable Bitmap art, int alpha) {
@@ -2655,6 +2675,15 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }
         if (feat.trailer == null) {
             if (!feat.detailed && detailsAsked.add(feat.key())) ensureDetails(feat);   // the trailer's id comes with the details
+            else if (feat.detailed && trailerAsked.add(feat.key())) {   // JustWatch had none: TMDB may
+                work.execute(() -> {
+                    Catalog.findTrailer(getContext(), feat);
+                    main.post(() -> {
+                        if (feat.trailer == null && trailerMissSaid++ < 2) message(L10n.t("No trailer found for ") + feat.title);
+                        invalidate();
+                    });
+                });
+            }
             if (trailerKey != null) trailerStop();
             return;
         }
@@ -4097,32 +4126,35 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             return;
         }
         String ov = t.overview == null ? "" : t.overview;
+        if (!t.detailed && detailsAsked.add(t.key())) ensureDetails(t);   // the genres come with the details
         float low = ov.trim().isEmpty() ? 84 * k : 0;   // no story: the name and details sit down by the buttons
+        float up = ov.trim().isEmpty() ? 0 : 84 * k;    // a four-line story: the name and details sit higher, clear of the buttons
         Bitmap logo = t.logoUrl != null ? ImageCache.get(t.logoUrl, this::imageArrived, null, 500) : null;
         if (logoWaiting(t)) {
             // Its logo is on the way: the space stays empty rather than flashing the name in type first.
         } else if (logo != null && logo.getWidth() > 0 && !Frost.darkLogo(logo)) {   // the film's own title art; a dark one wouldn't read, so its name is set instead
             float sc = Math.min(Math.min(620 * k, wide) / logo.getWidth(), 170 * k / logo.getHeight());
             float lw = logo.getWidth() * sc, lh = logo.getHeight() * sc;
-            c.drawBitmap(logo, null, new RectF(x, 650 * k + low - lh, x + lw, 650 * k + low), nImg);
+            c.drawBitmap(logo, null, new RectF(x, 650 * k + low - up - lh, x + lw, 650 * k + low - up), nImg);
         } else {
             fitSize(hTitle, t.title, wide * 0.97f, 88, 48);
-            c.drawText(fit(t.title, hTitle, wide), x, 650 * k + low, hTitle);
+            c.drawText(fit(t.title, hTitle, wide), x, 650 * k + low - up, hTitle);
             hTitle.setTextSize(88 * k);
         }
         List<String> meta = new ArrayList<>();
         if (t.service != null) meta.add(t.service.name);
         meta.add(newLabel(t));
+        meta.add(L10n.t(t.isSeries() ? "Series" : "Movie"));   // a series or a film
         if (t.year > 0) meta.add(String.valueOf(t.year));
         if (!t.genres.isEmpty()) meta.add(t.genres.replace(",", " ·"));
         if (t.runtime > 0) meta.add(t.runtime >= 60 ? t.runtime / 60 + " h " + t.runtime % 60 + L10n.t(" min") : t.runtime + L10n.t(" min"));
-        c.drawText(fit(TextUtils.join(" · ", meta), hMeta, wide), x, 698 * k + low, hMeta);
+        c.drawText(fit(TextUtils.join(" · ", meta), hMeta, wide), x, 698 * k + low - up, hMeta);
         TextPaint tp = new TextPaint(hOver);
-        ov = wholeWords(ov, tp, Math.round(wide), 2);
-        StaticLayout sl = StaticLayout.Builder.obtain(ov, 0, ov.length(), tp, Math.round(wide)).setMaxLines(2)
+        ov = wholeWords(ov, tp, Math.round(wide), 4);
+        StaticLayout sl = StaticLayout.Builder.obtain(ov, 0, ov.length(), tp, Math.round(wide)).setMaxLines(4)
                 .setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(4 * k, 1).build();
         c.save();
-        c.translate(x, 712 * k);
+        c.translate(x, 712 * k - up);
         sl.draw(c);
         c.restore();
         float gap = 16 * k, wW = hBtn.measureText(L10n.t("Watch now")) + 112 * k, mW = hBtn.measureText(L10n.t("More info")) + 112 * k;
@@ -5817,6 +5849,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.VALUE, L10n.t("Automatic backup"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "f:" + Features.AUTOBACKUP);
         s.add(GlassSheet.ACTION, c.getString(R.string.tmdb_key_row), kit.glyph(WheelArt.Glyph.KEY, 38), "tmdbkey");
         if (Trakt.available()) s.add(GlassSheet.ACTION, "Trakt", kit.glyph(WheelArt.Glyph.CHECK, 38), "trakt");
+        if (Trakt.connected(c)) s.add(GlassSheet.ACTION, L10n.t("Sign out of Trakt.tv"), kit.glyph(WheelArt.Glyph.KEY, 38), "traktoff");
         s.addSection(L10n.t(Treat.TITLE), kit.glyph(WheelArt.Glyph.HEART, 34)).pane(new Treat(c));   // its own place, last on the left
         s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey");
         s.layoutPage(getWidth(), getHeight(), 1);
@@ -5912,13 +5945,15 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 
-    /** Trakt: shows the code to type at trakt.tv on a phone and waits for it; signed in, OK signs out. */
+    /** Trakt: shows the code to type at trakt.tv on a phone and waits for it; signed in, OK syncs the lists now. */
     private void openTrakt(GlassSheet from) {
         Context c = getContext();
-        if (Trakt.connected(c)) {
-            Trakt.disconnect(c);
-            from.say(L10n.t("Trakt disconnected"));
-            invalidate();
+        if (Trakt.connected(c)) {   // signed in: bring the lists up to date now
+            from.say(L10n.t("Trakt.tv: bringing your lists up to date"));
+            Trakt.syncSoon(c, true, n -> post(() -> {
+                from.say(n == 0 ? L10n.t("Trakt.tv: nothing new") : L10n.t("Trakt.tv: titles updated: ") + n);
+                refresh(true);
+            }));
             return;
         }
         from.say(L10n.t("Asking Trakt for a code…"));
@@ -5945,6 +5980,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                         post(() -> {
                             if (sheet == s) sheet = from;
                             from.say(L10n.t("Trakt connected"));
+                            Trakt.syncSoon(c, true, n -> post(() -> refresh(true)));
                             invalidate();
                         });
                         return;
@@ -6554,8 +6590,6 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return c.getString(R.string.mb_free, TvTools.freeMemoryMb(c));
             case "tmdbkey":
                 return c.getString(Tmdb.available() ? R.string.key_added : R.string.key_missing);
-            case "trakt":
-                return L10n.t(Trakt.connected(c) ? "Connected" : "Not connected");
             case "herohidden": {
                 int n = heroHidden().size();
                 return n == 0 ? L10n.t("None") : n + L10n.t(" titles");
@@ -6875,8 +6909,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             case "tmdbkey":
                 openKeySetup();
                 return;
-            case "trakt":
-                openTrakt(s);
+            case "traktoff":
+                Trakt.disconnect(getContext());
+                message(L10n.t("Signed out of Trakt.tv"));
                 return;
             case "weather":
                 openWeatherSetup(s);

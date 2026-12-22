@@ -36,6 +36,7 @@ final class Trakt {
     /** Your ratings out of ten for the two answers after "Watched". */
     static final int LIKED = 8, DISLIKED = 3;
     private static final int TIMEOUT = 10_000, QUEUE_MAX = 200;
+    private static final long SYNC_EVERY_MS = 6L * 3600_000L;
     private static final ExecutorService SEND = Executors.newSingleThreadExecutor();
 
     private Trakt() {
@@ -144,7 +145,73 @@ final class Trakt {
         return out;
     }
 
+    /**
+     * Titles from a Trakt list (watchlist, watched films, ratings): films and series that have a TMDB id. The status
+     * is given; the rating is the one in the list (ratings), else 0.
+     */
+    static List<Library.Entry> parse(String json, int status) {
+        List<Library.Entry> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(json);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject item = a.optJSONObject(i);
+                if (item == null) continue;
+                boolean show = item.optJSONObject("show") != null;
+                JSONObject t = item.optJSONObject(show ? "show" : "movie");
+                if (t == null) continue;
+                JSONObject ids = t.optJSONObject("ids");
+                int tmdb = ids == null ? 0 : ids.optInt("tmdb");
+                String title = t.optString("title", "").trim();
+                if (tmdb <= 0 || title.isEmpty()) continue;
+                Library.Entry e = new Library.Entry();
+                e.type = show ? "tv" : "movie";
+                e.key = e.type + ":" + tmdb;
+                e.tmdbId = tmdb;
+                e.title = title;
+                e.year = t.optInt("year");
+                e.status = status;
+                e.rating = Math.max(0, Math.min(10, item.optInt("rating")));
+                out.add(e);
+            }
+        } catch (Exception ignored) {
+            // what could be read is used
+        }
+        return out;
+    }
+
+    /** Takes in the watchlist, the watched films and your ratings, at most every few hours (force: now). */
+    static void syncSoon(Context c, boolean force, @Nullable java.util.function.IntConsumer done) {
+        if (!connected(c)) return;
+        if (!force && System.currentTimeMillis() - prefs(c).getLong("synced", 0) < SYNC_EVERY_MS) return;
+        Context app = c.getApplicationContext();
+        SEND.execute(() -> {
+            try {
+                flush(app);
+                int changed = 0;
+                for (Library.Entry e : parse(get(app, "/sync/watchlist"), Library.WANT)) if (Library.importEntry(app, e)) changed++;
+                for (Library.Entry e : parse(get(app, "/sync/watched/movies"), Library.WATCHED)) if (Library.importEntry(app, e)) changed++;
+                for (Library.Entry e : parse(get(app, "/sync/ratings"), Library.NONE)) if (Library.importEntry(app, e)) changed++;
+                prefs(app).edit().putLong("synced", System.currentTimeMillis()).apply();
+                if (done != null) done.accept(changed);
+            } catch (Exception e) {
+                android.util.Log.w("TVTown", "Trakt sync: " + e);   // tried again next time
+            }
+        });
+    }
+
     // ---- writing ---------------------------------------------------------------------------------
+
+    /** Saved to My List (on), or taken off it / watched (off). */
+    static void watchlist(Context c, String type, int tmdbId, boolean on) {
+        if (!connected(c) || tmdbId <= 0) return;
+        try {
+            JSONObject item = new JSONObject().put("ids", new JSONObject().put("tmdb", tmdbId));
+            queue(c, on ? "/sync/watchlist" : "/sync/watchlist/remove",
+                    new JSONObject().put("tv".equals(type) ? "shows" : "movies", new JSONArray().put(item)));
+        } catch (Exception ignored) {
+            // not sent
+        }
+    }
 
     /** "Watched" was pressed on a film or a series (a series: all its episodes). */
     static void watched(Context c, String type, int tmdbId) {

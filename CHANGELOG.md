@@ -1,17 +1,36 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 (22 December 2026)
 
 ### What's new
 
-- **Trakt:** connect your account in Settings → Updates and backup → Trakt (a code typed on your phone). Discover → New shows Trakt's films and series for you. "Watched" on a title's page asks whether you liked it, and sends both to Trakt. Episodes are marked too, when the app says which one you are on: everything before it, earlier seasons included.
+- **Trakt, simpler:** no Client Secret any more. Open Settings → Updates and backup → Trakt and type the code on your phone. Signed in from 1.6.0? Sign in once more.
+- **Trakt's films and series for you** in Discover → New.
+- **"Watched" asks whether you liked it,** and sends both to Trakt.
+- **Episodes are marked for you** when the app says which one you are on: everything before it, earlier seasons included.
+
+## 1.6.0
+- Trakt.tv (Settings): sign in with a code on trakt.tv/activate (the app's Client ID and Secret are added first, typed on a phone). Your Trakt watchlist, watched films and ratings come into My List, and what you save, mark watched or rate here goes to Trakt. It syncs every few hours, or when you tap Trakt.tv. Series: only those saved or rated come across.
+
+## 1.5.11
+- Trailers of the first top pictures are looked up ahead, so a trailer starts as soon as its picture has stayed a few seconds.
+
+## 1.5.10
+- The top picture on "New and popular" no longer shows old titles (the year is checked on the TV too).
+- Trailer: when JustWatch has none for a title, it is looked up on TMDB; if there is none, a note says so.
+
+## 1.5.9 (19 December 2026)
+
+### What's new
+
+- **Home, the top picture:** a film or series now stays 30 seconds before the next one comes. It says whether it is a series or a film, with its genre, and the story runs to four lines.
 
 ## 1.5.8 (18 December 2026)
 
 ### What's fixed
 
 - **Continue watching: a series you took off the row comes back when you watch it again.** "Remove from row" and "Mark watched" used to hide a title for good, so a series you had once cleared (or finished a season of) never showed up again, even half-watched on SkyShowtime. Now it returns as soon as its app lists it as played after you removed it. Titles removed with an older version count as removed two days ago.
-- **Home:** the big picture at the top stays 13.5 seconds instead of 9 before it moves on to the next title.
+- **Home:** the big picture at the top stays 13.5 seconds instead of 9 seconds before it moves on to the next title.
 - **Trailers behind the top picture:** they now also use a picture-only video (YouTube gives out few files with sound in them now, so many trailers had nothing to play). When one still cannot play, a short message says why, and another says so when Screen time has the TV locked (a locked TV plays no trailers).
 - **Continue watching reads more of what your apps list** (15 entries instead of 8), so a title from an app with a lot of other recent entries is not left out.
 
