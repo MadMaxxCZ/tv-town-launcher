@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3 (22 December 2026)
+
+### What's new
+
+- **Signing in to Trakt is easier:** a QR code that opens Trakt with the code already filled in, and the code in large letters.
+
 ## 1.6.2 (22 December 2026)
 
 ### What's fixed

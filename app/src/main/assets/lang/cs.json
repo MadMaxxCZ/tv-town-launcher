@@ -1097,5 +1097,10 @@
   "Sign in to Trakt first": "Nejdřív se přihlas k Traktu",
   "You are signed in to Trakt": "Už jsi k Traktu přihlášený",
   "Sign in to Trakt": "Přihlášení k Traktu",
-  "This page closes by itself once you have.": "Potom se tahle stránka sama zavře."
+  "This page closes by itself once you have.": "Potom se tahle stránka sama zavře.",
+  "Waiting for you to confirm… this page then closes by itself.": "Čekám na potvrzení… stránka se pak sama zavře.",
+  "Scan the QR code with your phone": "Naskenuj QR kód telefonem",
+  "The code is already filled in.": "Kód už je v něm vyplněný.",
+  "Or type this address:": "Nebo napiš tuhle adresu:",
+  "and this code:": "a tenhle kód:"
 }

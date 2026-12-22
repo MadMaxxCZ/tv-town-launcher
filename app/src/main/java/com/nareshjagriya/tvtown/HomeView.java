@@ -5971,16 +5971,22 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         }));
     }
 
-    /** The page with the code to type on a phone. */
+    /** The sign-in page: QR code and the code to type (TraktPane). */
     GlassSheet traktCodeSheet(GlassSheet from, Trakt.Code code) {
-        GlassSheet s = new GlassSheet(kit, L10n.t("Sign in to Trakt"), WheelArt.Glyph.CHECK, "trakt", "");
-        s.add(GlassSheet.NOTE, L10n.t("On your phone or computer open"), null, null);
-        s.add(GlassSheet.NOTE, code.url.replace("https://", ""), null, null);
-        s.add(GlassSheet.NOTE, L10n.t("and enter the code") + "  " + code.user, null, null);
-        s.add(GlassSheet.NOTE, L10n.t("This page closes by itself once you have."), null, null);
+        GlassSheet s = new GlassSheet(kit, "Trakt", WheelArt.Glyph.CHECK, "trakt-code", "");
+        s.solo = new TraktPane(getContext(), kit.k, code);
         s.parent = from;
-        s.popupW = 1240;
+        s.popupW = 1400;
+        s.soloH = 660;
         return s;
+    }
+
+    /** Why the sign-in page won't work, on it or, before it's up, on the page it came from. */
+    private void traktSays(GlassSheet from, String message) {
+        GlassSheet open = sheet;
+        if (open != null && open.solo instanceof TraktPane && open.parent == from) ((TraktPane) open.solo).status = message;
+        else if (open != null) open.say(message);
+        invalidate();
     }
 
     /** Trakt: shows the code to type at trakt.tv on a phone and waits for it. */
@@ -5998,7 +6004,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 GlassSheet s = traktCodeSheet(from, code);
                 post(() -> {
                     if (sheet != from) return;   // closed meanwhile
-                    s.layout(getWidth(), getHeight(), 1240, 4);
+                    s.layout(getWidth(), getHeight(), 1400, 4);
                     sheet = s;
                     invalidate();
                 });
@@ -6016,17 +6022,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                         return;
                     }
                 }
-                post(() -> {
-                    s.say(L10n.t("The code has expired. Go back and try again."));
-                    invalidate();
-                });
+                post(() -> traktSays(from, L10n.t("The code has expired. Go back and try again.")));
             } catch (Exception e) {
                 android.util.Log.w("TVTown", "Trakt sign-in: " + e);
-                post(() -> {
-                    GlassSheet open = sheet;
-                    if (open != null) open.say(L10n.t("Trakt didn't answer. Try again later."));
-                    invalidate();
-                });
+                post(() -> traktSays(from, L10n.t("Trakt didn't answer. Try again later.")));
             }
         }, "trakt").start();
     }

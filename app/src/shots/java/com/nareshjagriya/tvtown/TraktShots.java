@@ -46,7 +46,16 @@ public class TraktShots {
         GlassSheet page = home.traktCodeSheet(s, code);
         page.layout(1920, 1080, 1240, 4);
         page.t = 1;
-        Shots.save(sheet(c, home, page), "trakt-2-code");
+        View drawn = sheet(c, home, page);
+        Shots.save(drawn, "trakt-2-code");
+
+        // The QR code on the page reads back as the address with the code on the end.
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile("build/shots/trakt-2-code.png");
+        int[] px = new int[b.getWidth() * b.getHeight()];
+        b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+        com.google.zxing.BinaryBitmap seen = new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
+                new com.google.zxing.RGBLuminanceSource(b.getWidth(), b.getHeight(), px)));
+        assertEquals("https://auth.trakt.tv/activate/ABCD1234", new com.google.zxing.qrcode.QRCodeReader().decode(seen).getText());
     }
 
     private static View sheet(Context c, GlassSheet.Host host, GlassSheet s) {
