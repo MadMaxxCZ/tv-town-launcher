@@ -1,7 +1,7 @@
 # Privacy
 
-TV Town Launcher has **no accounts, no analytics, no ads and no tracking**. It sends no personal data to its author or
-anyone else.
+TV Town Launcher has **no accounts of its own, no analytics, no ads and no tracking**. It sends no personal data to its
+author. It sends some to Trakt only if you connect your own Trakt account (below).
 
 ## What stays on your TV (or your drive)
 Your settings, apps order, watched list and ratings, favourites, tags, resume points, recently played songs, and any
@@ -15,6 +15,9 @@ Only what a screen needs, over HTTPS:
 - **NASA Image Library, Wikimedia:** screensaver pictures, when you choose those screensavers.
 - **Open-Meteo:** the weather for the town you set.
 - **GitHub:** once a day, whether a newer version is out.
+- **Trakt (only when you connect it, in builds that offer it):** the films and series you mark watched or rate, and the
+  episodes TV Town sees you have watched (series name, season and episode) go to your Trakt account; its suggestions
+  for you come back. Trakt knows these are yours. Choosing Trakt again in Settings disconnects it.
 
 These services see the request (like any website you visit) but not who you are.
 

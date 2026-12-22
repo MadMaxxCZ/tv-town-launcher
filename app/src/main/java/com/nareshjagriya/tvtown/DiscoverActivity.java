@@ -243,7 +243,10 @@ public class DiscoverActivity extends Activity {
                 e.rows.add(new Shelf(L10n.t("Films coming to streaming"), () -> ComingUp.filmsSoon(ctx)));
                 return;
             }
-            if (e.id.equals(DiscoverKinds.NEW)) becauseYouWatched(e);
+            if (e.id.equals(DiscoverKinds.NEW)) {
+                forYouOnTrakt(e);
+                becauseYouWatched(e);
+            }
             if (KodiTitles.possible(ctx)) {   // Kodi's films and series: its library, and the ".strm" files on the drive
                 final String genre = kind != null && kind.genre ? kind.name.toLowerCase(java.util.Locale.ROOT) : null;
                 e.rows.add(new Shelf("Kodi", () -> {
@@ -274,6 +277,29 @@ public class DiscoverActivity extends Activity {
                     };
                 } else l = () -> discover(cat, s, code);
                 e.rows.add(new Shelf(s.name, l));
+            }
+        }
+
+        /** Trakt's suggestions from what you've watched and rated there. Signed out, or no TMDB: no rows. */
+        private void forYouOnTrakt(Entry e) {
+            Context ctx = getContext();
+            if (!Catalog.tmdb() || !Trakt.connected(ctx)) return;
+            for (String kind : new String[]{"movie", "tv"}) {
+                if (type != 0 && (type == 1) != "movie".equals(kind)) continue;
+                e.rows.add(new Shelf(L10n.t("movie".equals(kind) ? "Trakt · films for you" : "Trakt · series for you"), () -> {
+                    java.util.Set<String> watched = Library.watched(ctx);
+                    List<Tmdb.Title> out = new ArrayList<>();
+                    for (int id : Trakt.recommended(ctx, kind)) {
+                        if (watched.contains(kind + ":" + id)) continue;
+                        try {
+                            Tmdb.Title t = Tmdb.byId(ctx, kind, id);
+                            if (t != null && hasPicture(t)) out.add(t);
+                        } catch (java.io.IOException ignored) {
+                            // that one is left out
+                        }
+                    }
+                    return out;
+                }));
             }
         }
 

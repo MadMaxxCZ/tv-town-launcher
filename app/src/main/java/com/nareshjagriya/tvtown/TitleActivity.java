@@ -67,6 +67,14 @@ public class TitleActivity extends Activity {
         if (page != null) page.invalidate();   // what you marked may have changed elsewhere
     }
 
+    @Override
+    public void onBackPressed() {
+        if (page != null && page.asking) {
+            page.asking = false;
+            page.invalidate();
+        } else super.onBackPressed();
+    }
+
     private void play(Tmdb.Title t, Services.Service s) {
         Toast.makeText(this, getString(R.string.opening, t.title), Toast.LENGTH_SHORT).show();
         new Thread(() -> {
@@ -133,6 +141,8 @@ public class TitleActivity extends Activity {
         private boolean whereKnown;
         private int row = 1, sel, app;   // row 0: the apps; row 1: the buttons
         private boolean rating;
+        private boolean asking;   // after Watched: did you like it?
+        private int answer;
         private int ratingValue, ratingWas;
         private float rateFrom, rateTo;   // the glider: from one number to the next
         private long rateAt;
@@ -291,6 +301,7 @@ public class TitleActivity extends Activity {
                 btn.setAlpha(255);
             }
             if (rating) drawRating(c, now);
+            if (asking) drawAnswers(c);
             if (stage.moving(now) || logoWaiting() || rating && now - rateAt < 500) postInvalidateOnAnimation();
         }
 
@@ -323,6 +334,24 @@ public class TitleActivity extends Activity {
                 }
             }
             btn.setAlpha(255);
+            btn.setTextAlign(Paint.Align.LEFT);
+        }
+
+        private static final String[] ANSWERS = {"\uD83D\uDC4D Liked it", "\uD83D\uDC4E Didn't like it", "Just watched"};
+
+        private void drawAnswers(Canvas c) {
+            float w = 960, h = 150, pad = 34, each = (w - pad * 2) / ANSWERS.length;
+            RectF bar = new RectF((960 - w / 2) * k, (BTN_Y - h - 36) * k, (960 + w / 2) * k, (BTN_Y - 36) * k);
+            Frost.panel(c, bar, h / 2 * k, 1, k);
+            c.drawText(L10n.t("Did you like it?"), bar.left + 46 * k, bar.top + 40 * k, label);
+            btn.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < ANSWERS.length; i++) {
+                float x = bar.left + (pad + i * each) * k;
+                RectF r = new RectF(x + 6 * k, bar.top + 60 * k, x + (each - 6) * k, bar.top + 124 * k);
+                if (i == answer) Frost.plate(c, r, r.height() / 2, k);
+                else Frost.ghost(c, r, r.height() / 2, false, k);
+                c.drawText(L10n.t(ANSWERS[i]), r.centerX(), r.centerY() + 9 * k, btn);
+            }
             btn.setTextAlign(Paint.Align.LEFT);
         }
 
@@ -424,6 +453,16 @@ public class TitleActivity extends Activity {
                 invalidate();
                 return true;
             }
+            if (asking) {
+                if (left || right) answer = Math.max(0, Math.min(ANSWERS.length - 1, answer + (right ? 1 : -1)));
+                else if (ok) {
+                    if (answer < 2) Library.rate(getContext(), t, answer == 0 ? Trakt.LIKED : Trakt.DISLIKED);
+                    asking = false;
+                } else if (code == KeyEvent.KEYCODE_BACK) asking = false;
+                else if (code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return super.onKeyDown(code, e);
+                invalidate();
+                return true;
+            }
             if (left || right) {
                 if (row == 0) app = Math.max(0, Math.min(Math.min(where.size(), 6) - 1, app + (right ? 1 : -1)));
                 else {
@@ -462,7 +501,10 @@ public class TitleActivity extends Activity {
                     Library.setStatus(ctx, t, en != null && en.status == Library.WANT ? Library.NONE : Library.WANT);
                     break;
                 case B_WATCHED:
-                    Library.setStatus(ctx, t, en != null && en.status == Library.WATCHED ? Library.NONE : Library.WATCHED);
+                    boolean seen = en != null && en.status == Library.WATCHED;
+                    Library.setStatus(ctx, t, seen ? Library.NONE : Library.WATCHED);
+                    asking = !seen;
+                    answer = 0;
                     break;
                 default:
                     rating = true;

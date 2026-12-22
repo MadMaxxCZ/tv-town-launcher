@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Trakt:** connect your account in Settings → Updates and backup → Trakt (a code typed on your phone). Discover → New shows Trakt's films and series for you. "Watched" on a title's page asks whether you liked it, and sends both to Trakt. Episodes are marked too, when the app says which one you are on.
+
 ## 1.5.8 (18 December 2026)
 
 ### What's fixed

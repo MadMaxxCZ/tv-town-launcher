@@ -311,6 +311,7 @@ final class TvTools {
         String pkg, app, title, line, intentUri, image;
         long at, pos, dur;   // where you stopped and how long it is, in ms (0 when the app doesn't say)
         float frac = -1;
+        int season, episode;   // 0 for a film, or when the app doesn't say
     }
 
     /**
@@ -460,6 +461,11 @@ final class TvTools {
         w.app = appName(apps, pkg);
         w.title = field(row, TvContract.WatchNextPrograms.COLUMN_TITLE);
         w.line = placeInShow(row, w.title) + w.app;
+        w.season = count(field(row, TvContract.WatchNextPrograms.COLUMN_SEASON_DISPLAY_NUMBER));
+        w.episode = count(field(row, TvContract.WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER));
+        if (!saved) {   // on or up next is E3: E2 was seen
+            if (w.season > 0 && w.episode > 1) Trakt.sawEpisode(c, w.title, w.season, w.episode - 1);
+        }
         w.pos = number(row, TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, 0);
         w.dur = number(row, TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, 0);
         if (w.pos > 0 && w.dur > 0) w.frac = Math.min(1f, w.pos / (float) w.dur);
@@ -480,6 +486,10 @@ final class TvTools {
         } catch (PackageManager.NameNotFoundException gone) {
             return pkg;
         }
+    }
+
+    private static int count(String s) {
+        return s.matches("\\d{1,3}") ? Integer.parseInt(s) : 0;
     }
 
     /** "Season 2 · Episode 1 · ", or the episode's own name; empty for a film. */

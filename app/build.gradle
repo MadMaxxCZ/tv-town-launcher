@@ -32,6 +32,10 @@ android {
         versionCode 20
         versionName '1.5.8'
         buildConfigField 'String', 'TMDB_API_KEY', "\"${key('tmdb.apiKey')}\""
+        // Trakt's client id is public by design (the TV signs in with a code, no secret). A public build has none unless
+        // it is passed in with -PtraktClientId=..., as the personal "Build CZ" run does.
+        def trakt = (project.findProperty('traktClientId') ?: key('trakt.clientId') ?: '').toString().replaceAll(/[^A-Za-z0-9_\-]/, '')
+        buildConfigField 'String', 'TRAKT_CLIENT_ID', "\"${trakt}\""
     }
 
     buildFeatures {

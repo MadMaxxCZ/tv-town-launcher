@@ -83,6 +83,9 @@ final class Watched {
         it.at = now;
         if (it.image == null) it.image = picture(c, md, key);
         all.remove(it);
+        Trakt.Episode ep = Trakt.parse(it.title, it.sub);
+        if (ep != null && it.pos > 3 * 60_000L) Trakt.sawEpisode(c, ep.show, ep.season, ep.episode - 1);   // on E3: E2 was seen
+        if (ep != null && it.dur > 0 && it.pos > it.dur * 0.93) Trakt.sawEpisode(c, ep.show, ep.season, ep.episode);
         if (it.dur > 0 && it.pos > it.dur * 0.93) {   // watched to the end: done, and off the watchlist
             save(c, all);
             Library.finished(c, it.title);

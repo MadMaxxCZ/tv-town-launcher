@@ -1,0 +1,346 @@
+package com.nareshjagriya.tvtown;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Trakt (trakt.tv): what you have watched and whether you liked it goes there, and its suggestions for you come back.
+ * The TV signs in with a short code typed on a phone (OAuth device flow), so only the public client id is built in:
+ * there is no client secret. Writes wait in a small queue on the TV until Trakt has taken them.
+ */
+final class Trakt {
+
+    private static final String API = "https://api.trakt.tv", AUTH = "https://auth.trakt.tv";
+    private static final String REDIRECT = "urn:ietf:wg:oauth:2.0:oob";   // only named when a token is renewed
+    /** Your ratings out of ten for the two answers after "Watched". */
+    static final int LIKED = 8, DISLIKED = 3;
+    private static final int TIMEOUT = 10_000, QUEUE_MAX = 200;
+    private static final ExecutorService SEND = Executors.newSingleThreadExecutor();
+
+    private Trakt() {
+    }
+
+    /** A sign-in in progress: the code to type, where, and how long it lasts. */
+    static final class Code {
+        String device, user, url;
+        int expiresIn, interval;
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("trakt", Context.MODE_PRIVATE);   // not in Backup.FILES: tokens stay on this TV
+    }
+
+    static boolean available() {
+        return !BuildConfig.TRAKT_CLIENT_ID.isEmpty();
+    }
+
+    static boolean connected(Context c) {
+        return available() && !prefs(c).getString("refresh", "").isEmpty();
+    }
+
+    // ---- signing in ------------------------------------------------------------------------------
+
+    static Code startSignIn() throws Exception {
+        JSONObject o = new JSONObject(send(AUTH + "/oauth/device/code", "POST",
+                new JSONObject().put("client_id", BuildConfig.TRAKT_CLIENT_ID), null));
+        Code code = new Code();
+        code.device = o.getString("device_code");
+        code.user = o.getString("user_code");
+        code.url = o.getString("verification_url");
+        code.expiresIn = o.optInt("expires_in", 600);
+        code.interval = Math.max(1, o.optInt("interval", 5));
+        return code;
+    }
+
+    /** Asks once whether the code was typed in. True: signed in. False: not yet. Throws when the code is no good. */
+    static boolean poll(Context c, Code code) throws Exception {
+        try {
+            keep(c, new JSONObject(send(AUTH + "/oauth/device/token", "POST",
+                    new JSONObject().put("code", code.device).put("client_id", BuildConfig.TRAKT_CLIENT_ID), null)));
+            SEND.execute(() -> flush(c.getApplicationContext()));
+            return true;
+        } catch (Net.Failure f) {
+            if (f.status == 400 || f.status == 429) return false;
+            throw f;
+        }
+    }
+
+    static void disconnect(Context c) {
+        String token = prefs(c).getString("access", "");
+        prefs(c).edit().clear().apply();
+        if (token.isEmpty()) return;
+        SEND.execute(() -> {
+            try {
+                send(AUTH + "/oauth/revoke", "POST",
+                        new JSONObject().put("token", token).put("client_id", BuildConfig.TRAKT_CLIENT_ID), null);
+            } catch (Exception ignored) {
+                // forgotten here either way
+            }
+        });
+    }
+
+    private static void keep(Context c, JSONObject token) throws Exception {
+        long made = token.optLong("created_at", System.currentTimeMillis() / 1000);
+        // commit, not apply: a refresh token works once, so the new one must not be lost
+        prefs(c).edit().putString("access", token.getString("access_token"))
+                .putString("refresh", token.getString("refresh_token"))
+                .putLong("expires", (made + token.optLong("expires_in", 86_400)) * 1000).commit();
+    }
+
+    /** A token that is good now, renewed when it has less than a day left. */
+    private static synchronized String token(Context c) throws Exception {
+        SharedPreferences p = prefs(c);
+        String refresh = p.getString("refresh", "");
+        if (refresh.isEmpty()) throw new Net.Failure("Trakt is not connected", 401);
+        if (p.getLong("expires", 0) - System.currentTimeMillis() > 24 * 3600_000L) return p.getString("access", "");
+        try {
+            keep(c, new JSONObject(send(AUTH + "/oauth/token", "POST",
+                    new JSONObject().put("refresh_token", refresh).put("client_id", BuildConfig.TRAKT_CLIENT_ID)
+                            .put("redirect_uri", REDIRECT).put("grant_type", "refresh_token"), null)));
+        } catch (Net.Failure f) {
+            if (f.status == 400 || f.status == 401) p.edit().clear().apply();   // taken back on trakt.tv: sign in again
+            throw f;
+        }
+        return p.getString("access", "");
+    }
+
+    // ---- reading ---------------------------------------------------------------------------------
+
+    private static String get(Context c, String path) throws Exception {
+        return send(API + path, "GET", null, token(c));
+    }
+
+    /** Trakt's suggestions for you, as TMDB ids, best first. type: "movie" or "tv". Blocking. */
+    static List<Integer> recommended(Context c, String type) throws Exception {
+        JSONArray a = new JSONArray(get(c, "/recommendations/" + ("tv".equals(type) ? "shows" : "movies")
+                + "?ignore_watched=true&ignore_watchlisted=false&limit=24"));
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject ids = a.getJSONObject(i).optJSONObject("ids");
+            int id = ids == null ? 0 : ids.optInt("tmdb");
+            if (id > 0) out.add(id);
+        }
+        return out;
+    }
+
+    // ---- writing ---------------------------------------------------------------------------------
+
+    /** "Watched" was pressed on a film or a series (a series: all its episodes). */
+    static void watched(Context c, String type, int tmdbId) {
+        if (!connected(c) || tmdbId <= 0) return;
+        String once = "h:" + type + ":" + tmdbId;
+        if (prefs(c).getBoolean(once, false)) return;   // Trakt would count a second play
+        try {
+            JSONObject item = new JSONObject().put("ids", new JSONObject().put("tmdb", tmdbId));
+            queue(c, "/sync/history", new JSONObject().put("tv".equals(type) ? "shows" : "movies", new JSONArray().put(item)));
+            prefs(c).edit().putBoolean(once, true).apply();
+        } catch (Exception ignored) {
+            // not sent
+        }
+    }
+
+    /** Your rating out of ten; 0 takes it back. */
+    static void rate(Context c, String type, int tmdbId, int rating) {
+        if (!connected(c) || tmdbId <= 0) return;
+        try {
+            JSONObject item = new JSONObject().put("ids", new JSONObject().put("tmdb", tmdbId));
+            if (rating > 0) item.put("rating", Math.min(10, rating));
+            queue(c, rating > 0 ? "/sync/ratings" : "/sync/ratings/remove",
+                    new JSONObject().put("tv".equals(type) ? "shows" : "movies", new JSONArray().put(item)));
+        } catch (Exception ignored) {
+            // not sent
+        }
+    }
+
+    /** One episode you have seen, the series known only by its name. Looked up, checked and sent in the background. */
+    static void sawEpisode(Context c, String show, int season, int episode) {
+        if (!connected(c) || show == null || show.trim().isEmpty() || season < 1 || episode < 1) return;
+        Context app = c.getApplicationContext();
+        String once = "e:" + plain(show) + ":" + season + ":" + episode;
+        if (prefs(app).getBoolean(once, false)) return;
+        SEND.execute(() -> {
+            if (prefs(app).getBoolean(once, false)) return;
+            try {
+                int id = showId(app, show);
+                if (id > 0 && !seenOnTrakt(app, id, season, episode)) {
+                    JSONObject one = new JSONObject().put("number", episode);
+                    JSONObject s = new JSONObject().put("number", season).put("episodes", new JSONArray().put(one));
+                    JSONObject item = new JSONObject().put("ids", new JSONObject().put("trakt", id)).put("seasons", new JSONArray().put(s));
+                    queue(app, "/sync/history", new JSONObject().put("shows", new JSONArray().put(item)));
+                    android.util.Log.i("TVTown", "Trakt: seen " + show + " S" + season + "E" + episode);
+                }
+                prefs(app).edit().putBoolean(once, true).apply();   // also when Trakt has no series of that name
+            } catch (Exception e) {
+                android.util.Log.w("TVTown", "Trakt episode: " + e);   // tried again next time
+            }
+        });
+    }
+
+    /** The series with exactly this name (Trakt's best match first), or 0: a near miss must not mark the wrong one. */
+    private static int showId(Context c, String name) throws Exception {
+        JSONArray a = new JSONArray(get(c, "/search/show?fields=title&limit=10&query=" + URLEncoder.encode(name.trim(), "UTF-8")));
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject show = a.getJSONObject(i).optJSONObject("show");
+            if (show == null || !plain(show.optString("title")).equals(plain(name))) continue;
+            JSONObject ids = show.optJSONObject("ids");
+            return ids == null ? 0 : ids.optInt("trakt");
+        }
+        return 0;
+    }
+
+    private static boolean seenOnTrakt(Context c, int show, int season, int episode) throws Exception {
+        JSONArray seasons = new JSONObject(get(c, "/shows/" + show + "/progress/watched")).optJSONArray("seasons");
+        for (int i = 0; seasons != null && i < seasons.length(); i++) {
+            JSONObject s = seasons.getJSONObject(i);
+            if (s.optInt("number") != season) continue;
+            JSONArray eps = s.optJSONArray("episodes");
+            for (int j = 0; eps != null && j < eps.length(); j++) {
+                JSONObject e = eps.getJSONObject(j);
+                if (e.optInt("number") == episode) return e.optBoolean("completed");
+            }
+        }
+        return false;
+    }
+
+    private static synchronized void queue(Context c, String path, JSONObject body) throws Exception {
+        JSONArray q = new JSONArray(prefs(c).getString("queue", "[]"));
+        q.put(new JSONObject().put("path", path).put("body", body));
+        while (q.length() > QUEUE_MAX) q.remove(0);
+        prefs(c).edit().putString("queue", q.toString()).commit();
+        Context app = c.getApplicationContext();
+        SEND.execute(() -> flush(app));
+    }
+
+    /** Sends what is waiting, oldest first; stops at the first that can't go now. */
+    private static void flush(Context c) {
+        while (connected(c)) {
+            try {
+                JSONObject next;
+                synchronized (Trakt.class) {
+                    next = new JSONArray(prefs(c).getString("queue", "[]")).optJSONObject(0);
+                }
+                if (next == null) return;
+                try {
+                    send(API + next.getString("path"), "POST", next.getJSONObject("body"), token(c));
+                } catch (Net.Failure f) {
+                    // refused for good (a bad request): dropped. Anything else waits for next time.
+                    if (f.status != 400 && f.status != 404 && f.status != 422) return;
+                }
+                synchronized (Trakt.class) {
+                    JSONArray q = new JSONArray(prefs(c).getString("queue", "[]"));
+                    q.remove(0);
+                    prefs(c).edit().putString("queue", q.toString()).commit();
+                }
+                Thread.sleep(1100);   // Trakt takes one write a second
+            } catch (Exception e) {
+                android.util.Log.w("TVTown", "Trakt send: " + e);
+                return;
+            }
+        }
+    }
+
+    // ---- the season and episode in what an app says it is playing ----------------------------------
+
+    /** A series, season and episode. */
+    static final class Episode {
+        final String show;
+        final int season, episode;
+
+        Episode(String show, int season, int episode) {
+            this.show = show;
+            this.season = season;
+            this.episode = episode;
+        }
+    }
+
+    // "S3 E5", "S03E05", "S3:E5", "Season 3 Episode 5", "3. série, 5. díl"
+    private static final Pattern[] PLACE = {
+            Pattern.compile("(?i)(?<![\\p{L}\\p{N}])S\\s?(\\d{1,2})\\s*[:.,·\\-]?\\s*(?:E|Ep\\.?)\\s?(\\d{1,3})(?![\\p{L}\\p{N}])"),
+            Pattern.compile("(?i)(?<!\\p{L})(?:Season|Série|Řada|Sezóna)\\s*(\\d{1,2})\\s*[:.,·\\-]?\\s*(?:Episode|Epizoda|Díl)\\s*(\\d{1,3})"),
+            Pattern.compile("(?i)(?<!\\p{N})(\\d{1,2})\\.\\s*(?:série|řada|sezóna)\\s*[:.,·\\-]?\\s*(\\d{1,3})\\.\\s*(?:díl|epizoda)")};
+
+    /**
+     * The episode named in a player's title and subtitle, with the series' name: the words before the numbers, else
+     * the other line. Null when there is no season and episode, or no name to go with them.
+     */
+    @Nullable
+    static Episode parse(@Nullable String title, @Nullable String sub) {
+        String[] lines = {title == null ? "" : title, sub == null ? "" : sub};
+        for (int i = 0; i < 2; i++) {
+            for (Pattern p : PLACE) {
+                Matcher m = p.matcher(lines[i]);
+                if (!m.find()) continue;
+                String name = trim(lines[i].substring(0, m.start()));
+                if (name.isEmpty()) name = trim(lines[1 - i]);
+                if (name.isEmpty()) return null;
+                return new Episode(name, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            }
+        }
+        return null;
+    }
+
+    private static String trim(String s) {
+        return s.replaceAll("^[\\s:.,·|\\-–—(]+|[\\s:.,·|\\-–—(]+$", "");
+    }
+
+    private static String plain(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "");
+    }
+
+    // ---- the network -----------------------------------------------------------------------------
+
+    private static String send(String url, String method, @Nullable JSONObject body, @Nullable String token) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(TIMEOUT);
+        c.setReadTimeout(TIMEOUT);
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod(method);
+        c.setRequestProperty("User-Agent", "TVTownLauncher/" + BuildConfig.VERSION_NAME + " (Android TV)");
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("trakt-api-version", "2");
+        c.setRequestProperty("trakt-api-key", BuildConfig.TRAKT_CLIENT_ID);
+        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+        try {
+            if (body != null) {
+                c.setDoOutput(true);
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int status = c.getResponseCode();
+            if (status < 200 || status >= 300) throw new Net.Failure("Trakt HTTP " + status, status);
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[16 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, n);
+                    if (out.size() > Net.MAX_BYTES) throw new Net.Failure("Response too large", 0);
+                }
+                return Net.text(out.toByteArray());
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+}

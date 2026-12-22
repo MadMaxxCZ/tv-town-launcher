@@ -1054,5 +1054,19 @@
 "In front: %s": "V popředí: %s",
 "By hour": "Po hodinách",
 "The trailer could not play: ": "Trailer se nepřehrál: ",
-"No trailer: Screen time has the TV locked right now": "Žádný trailer: Čas u TV má teď televizi zamčenou"
+"No trailer: Screen time has the TV locked right now": "Žádný trailer: Čas u TV má teď televizi zamčenou",
+  "Trakt · films for you": "Trakt · filmy pro tebe",
+  "Trakt · series for you": "Trakt · seriály pro tebe",
+  "Did you like it?": "Líbilo se ti to?",
+  "👍 Liked it": "👍 Líbilo",
+  "👎 Didn't like it": "👎 Nelíbilo",
+  "Just watched": "Jen viděl",
+  "Connected": "Připojeno",
+  "Trakt connected": "Trakt připojen",
+  "Trakt disconnected": "Trakt odpojen",
+  "Asking Trakt for a code…": "Žádám Trakt o kód…",
+  "On your phone or computer open": "Na telefonu nebo počítači otevři",
+  "and enter the code": "a zadej kód",
+  "The code has expired. Go back and try again.": "Kód vypršel. Vrať se a zkus to znovu.",
+  "Trakt didn't answer. Try again later.": "Trakt neodpověděl. Zkus to později."
 }

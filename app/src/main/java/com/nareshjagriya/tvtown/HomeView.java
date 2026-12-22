@@ -5816,6 +5816,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         s.add(GlassSheet.ACTION, c.getString(R.string.restore_row), kit.glyph(WheelArt.Glyph.DOWN, 38), "restore");
         s.add(GlassSheet.VALUE, L10n.t("Automatic backup"), kit.glyph(WheelArt.Glyph.UPLOAD, 38), "f:" + Features.AUTOBACKUP);
         s.add(GlassSheet.ACTION, c.getString(R.string.tmdb_key_row), kit.glyph(WheelArt.Glyph.KEY, 38), "tmdbkey");
+        if (Trakt.available()) s.add(GlassSheet.ACTION, "Trakt", kit.glyph(WheelArt.Glyph.CHECK, 38), "trakt");
         s.addSection(L10n.t(Treat.TITLE), kit.glyph(WheelArt.Glyph.HEART, 34)).pane(new Treat(c));   // its own place, last on the left
         s.markMore("apps", "weather", "interval", "dreamapp", "style", "country", "mylangs", "savephone", "saver", "wifi", "bluetooth", "storage", "restore", "tmdbkey");
         s.layoutPage(getWidth(), getHeight(), 1);
@@ -5909,6 +5910,59 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         if (i == null) return;
         c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    /** Trakt: shows the code to type at trakt.tv on a phone and waits for it; signed in, OK signs out. */
+    private void openTrakt(GlassSheet from) {
+        Context c = getContext();
+        if (Trakt.connected(c)) {
+            Trakt.disconnect(c);
+            from.say(L10n.t("Trakt disconnected"));
+            invalidate();
+            return;
+        }
+        from.say(L10n.t("Asking Trakt for a code…"));
+        new Thread(() -> {
+            try {
+                Trakt.Code code = Trakt.startSignIn();
+                GlassSheet s = new GlassSheet(kit, "Trakt", WheelArt.Glyph.CHECK, "trakt", "");
+                s.add(GlassSheet.NOTE, L10n.t("On your phone or computer open"), null, null);
+                s.add(GlassSheet.NOTE, code.url, null, null);
+                s.add(GlassSheet.NOTE, L10n.t("and enter the code") + "  " + code.user, null, null);
+                s.parent = from;
+                s.popupW = 1240;
+                post(() -> {
+                    if (sheet != from) return;   // closed meanwhile
+                    s.layout(getWidth(), getHeight(), 1240, 4);
+                    sheet = s;
+                    invalidate();
+                });
+                long until = SystemClock.elapsedRealtime() + code.expiresIn * 1000L;
+                while (SystemClock.elapsedRealtime() < until) {
+                    Thread.sleep(code.interval * 1000L);
+                    if (sheet != s) return;   // Back: given up
+                    if (Trakt.poll(c, code)) {
+                        post(() -> {
+                            if (sheet == s) sheet = from;
+                            from.say(L10n.t("Trakt connected"));
+                            invalidate();
+                        });
+                        return;
+                    }
+                }
+                post(() -> {
+                    s.say(L10n.t("The code has expired. Go back and try again."));
+                    invalidate();
+                });
+            } catch (Exception e) {
+                android.util.Log.w("TVTown", "Trakt sign-in: " + e);
+                post(() -> {
+                    GlassSheet open = sheet;
+                    if (open != null) open.say(L10n.t("Trakt didn't answer. Try again later."));
+                    invalidate();
+                });
+            }
+        }, "trakt").start();
     }
 
     /** Receive files: LocalSend on a phone finds this TV while this is open; songs and videos land on the drive. */
@@ -6500,6 +6554,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return c.getString(R.string.mb_free, TvTools.freeMemoryMb(c));
             case "tmdbkey":
                 return c.getString(Tmdb.available() ? R.string.key_added : R.string.key_missing);
+            case "trakt":
+                return L10n.t(Trakt.connected(c) ? "Connected" : "Not connected");
             case "herohidden": {
                 int n = heroHidden().size();
                 return n == 0 ? L10n.t("None") : n + L10n.t(" titles");
@@ -6818,6 +6874,9 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 return;
             case "tmdbkey":
                 openKeySetup();
+                return;
+            case "trakt":
+                openTrakt(s);
                 return;
             case "weather":
                 openWeatherSetup(s);

@@ -112,6 +112,7 @@ final class Library {
         Entry e = entryFor(ctx, t);
         e.status = status;
         save(ctx, e);
+        if (status == WATCHED) Trakt.watched(ctx, e.type, e.tmdbId);
     }
 
     /** Your rating, 1 to 10 (0 clears it). Rating a title also marks it watched. */
@@ -131,9 +132,12 @@ final class Library {
 
     static void rate(Context ctx, Tmdb.Title t, int rating) {
         Entry e = entryFor(ctx, t);
+        int was = e.rating;
         e.rating = Math.max(0, Math.min(10, rating));
         if (e.rating > 0) e.status = WATCHED;
         save(ctx, e);
+        if (e.rating > 0 && !"tv".equals(e.type)) Trakt.watched(ctx, e.type, e.tmdbId);   // a rated film was seen
+        if (e.rating != was) Trakt.rate(ctx, e.type, e.tmdbId, e.rating);
     }
 
     private static Entry entryFor(Context ctx, Tmdb.Title t) {
