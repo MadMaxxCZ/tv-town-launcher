@@ -463,9 +463,7 @@ final class TvTools {
         w.line = placeInShow(row, w.title) + w.app;
         w.season = count(field(row, TvContract.WatchNextPrograms.COLUMN_SEASON_DISPLAY_NUMBER));
         w.episode = count(field(row, TvContract.WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER));
-        if (!saved) {   // on or up next is E3: E2 was seen
-            if (w.season > 0 && w.episode > 1) Trakt.sawEpisode(c, w.title, w.season, w.episode - 1);
-        }
+        if (!saved && w.episode > 0) Trakt.sawUpTo(c, w.title, w.season, w.episode - 1);   // on or up next is E3: up to E2 seen
         w.pos = number(row, TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, 0);
         w.dur = number(row, TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, 0);
         if (w.pos > 0 && w.dur > 0) w.frac = Math.min(1f, w.pos / (float) w.dur);

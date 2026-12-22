@@ -23,6 +23,22 @@ public class TraktTest {
     }
 
     @Test
+    public void everythingBeforeIsFilledIn() throws Exception {
+        org.json.JSONObject progress = new org.json.JSONObject("{\"seasons\":["
+                + "{\"number\":1,\"episodes\":[{\"number\":1,\"completed\":true},{\"number\":2,\"completed\":false}]},"
+                + "{\"number\":2,\"episodes\":[{\"number\":1},{\"number\":2},{\"number\":3}]},"
+                + "{\"number\":3,\"episodes\":[{\"number\":1}]}]}");
+        org.json.JSONArray got = Trakt.unseen(progress, 2, 2);
+        assertEquals(2, got.length());
+        assertEquals(1, got.getJSONObject(0).getJSONArray("episodes").length());   // S1E2 only: E1 is on Trakt
+        org.json.JSONArray second = got.getJSONObject(1).getJSONArray("episodes");
+        assertEquals(2, second.length());                                         // not E3, not season 3
+        assertEquals("released", second.getJSONObject(0).getString("watched_at"));
+        assertEquals(false, second.getJSONObject(1).has("watched_at"));           // the one just seen: now
+        assertEquals(1, Trakt.unseen(progress, 2, 0).length());                   // on S2E1: season 1 only
+    }
+
+    @Test
     public void notEpisodes() {
         assertNull(read("Se7en", ""));
         assertNull(read("Apollo 13", "1995"));

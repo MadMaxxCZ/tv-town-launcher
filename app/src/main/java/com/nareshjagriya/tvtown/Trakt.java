@@ -173,28 +173,59 @@ final class Trakt {
         }
     }
 
-    /** One episode you have seen, the series known only by its name. Looked up, checked and sent in the background. */
-    static void sawEpisode(Context c, String show, int season, int episode) {
-        if (!connected(c) || show == null || show.trim().isEmpty() || season < 1 || episode < 1) return;
+    /**
+     * You have seen this series up to this episode: that one and everything before it, earlier seasons too (episode 0:
+     * the earlier seasons only). The series is known by its name; looked up and sent in the background.
+     */
+    static void sawUpTo(Context c, String show, int season, int episode) {
+        if (!connected(c) || show == null || show.trim().isEmpty() || season < 1 || episode < 0 || season == 1 && episode == 0) return;
         Context app = c.getApplicationContext();
-        String once = "e:" + plain(show) + ":" + season + ":" + episode;
+        String once = "u:" + plain(show) + ":" + season + ":" + episode;
         if (prefs(app).getBoolean(once, false)) return;
         SEND.execute(() -> {
             if (prefs(app).getBoolean(once, false)) return;
+            flush(app);   // what's waiting goes first, or Trakt wouldn't know it yet and it would be sent twice
+            if (!"[]".equals(prefs(app).getString("queue", "[]"))) return;
             try {
                 int id = showId(app, show);
-                if (id > 0 && !seenOnTrakt(app, id, season, episode)) {
-                    JSONObject one = new JSONObject().put("number", episode);
-                    JSONObject s = new JSONObject().put("number", season).put("episodes", new JSONArray().put(one));
-                    JSONObject item = new JSONObject().put("ids", new JSONObject().put("trakt", id)).put("seasons", new JSONArray().put(s));
-                    queue(app, "/sync/history", new JSONObject().put("shows", new JSONArray().put(item)));
-                    android.util.Log.i("TVTown", "Trakt: seen " + show + " S" + season + "E" + episode);
+                if (id > 0) {
+                    JSONArray missing = unseen(new JSONObject(get(app, "/shows/" + id + "/progress/watched")), season, episode);
+                    if (missing.length() > 0) {
+                        JSONObject item = new JSONObject().put("ids", new JSONObject().put("trakt", id)).put("seasons", missing);
+                        queue(app, "/sync/history", new JSONObject().put("shows", new JSONArray().put(item)));
+                        android.util.Log.i("TVTown", "Trakt: seen " + show + " up to S" + season + "E" + episode);
+                    }
                 }
                 prefs(app).edit().putBoolean(once, true).apply();   // also when Trakt has no series of that name
             } catch (Exception e) {
-                android.util.Log.w("TVTown", "Trakt episode: " + e);   // tried again next time
+                android.util.Log.w("TVTown", "Trakt episodes: " + e);   // tried again next time
             }
         });
+    }
+
+    /**
+     * From Trakt's progress for a series: the episodes up to season/episode it doesn't have as watched, ready to send.
+     * The one you just saw is dated now; the earlier ones get their release date, so today's history isn't flooded.
+     */
+    static JSONArray unseen(JSONObject progress, int season, int episode) throws Exception {
+        JSONArray out = new JSONArray();
+        JSONArray seasons = progress.optJSONArray("seasons");
+        for (int i = 0; seasons != null && i < seasons.length(); i++) {
+            JSONObject s = seasons.getJSONObject(i);
+            int n = s.optInt("number");
+            if (n < 1 || n > season) continue;   // not the specials
+            JSONArray eps = s.optJSONArray("episodes"), add = new JSONArray();
+            for (int j = 0; eps != null && j < eps.length(); j++) {
+                JSONObject e = eps.getJSONObject(j);
+                int num = e.optInt("number");
+                if (num < 1 || n == season && num > episode || e.optBoolean("completed")) continue;
+                JSONObject one = new JSONObject().put("number", num);
+                if (n != season || num != episode) one.put("watched_at", "released");
+                add.put(one);
+            }
+            if (add.length() > 0) out.put(new JSONObject().put("number", n).put("episodes", add));
+        }
+        return out;
     }
 
     /** The series with exactly this name (Trakt's best match first), or 0: a near miss must not mark the wrong one. */
@@ -207,20 +238,6 @@ final class Trakt {
             return ids == null ? 0 : ids.optInt("trakt");
         }
         return 0;
-    }
-
-    private static boolean seenOnTrakt(Context c, int show, int season, int episode) throws Exception {
-        JSONArray seasons = new JSONObject(get(c, "/shows/" + show + "/progress/watched")).optJSONArray("seasons");
-        for (int i = 0; seasons != null && i < seasons.length(); i++) {
-            JSONObject s = seasons.getJSONObject(i);
-            if (s.optInt("number") != season) continue;
-            JSONArray eps = s.optJSONArray("episodes");
-            for (int j = 0; eps != null && j < eps.length(); j++) {
-                JSONObject e = eps.getJSONObject(j);
-                if (e.optInt("number") == episode) return e.optBoolean("completed");
-            }
-        }
-        return false;
     }
 
     private static synchronized void queue(Context c, String path, JSONObject body) throws Exception {
