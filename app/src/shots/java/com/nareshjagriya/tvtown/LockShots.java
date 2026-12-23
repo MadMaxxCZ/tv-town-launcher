@@ -45,6 +45,22 @@ public class LockShots {
     }
 
     @Test
+    public void tipsInCzech() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Lang.choose(c, "cs");
+        L10n.init(c);
+        UnlockPanel p = panel(c, true);
+        Shots.save(p, "lock-7-tip-cs");
+        for (String english : UnlockPanel.TIPS) {
+            String s = L10n.t(english);
+            org.junit.Assert.assertNotEquals("no Czech: " + english, english, s);
+            org.junit.Assert.assertEquals("cut on the break card", s, p.fit(s, p.mid, p.getWidth() == 0 ? 1140 : 1140 * p.k));
+        }
+        Lang.choose(c, "");
+        L10n.init(c);
+    }
+
+    @Test
     public void lock() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         Shots.save(panel(c, true), "lock-1-pick");

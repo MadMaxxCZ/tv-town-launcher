@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 (23 December 2026)
+
+### What's new
+
+- **Break and lock screens:** many more things to do instead of the TV (look out of the window, thank your parents, check your to-do list, and some silly ones), a new one every 10 seconds. The locked screen now shows them too.
+
 ## 1.7.0 (22 December 2026)
 
 ### What's new

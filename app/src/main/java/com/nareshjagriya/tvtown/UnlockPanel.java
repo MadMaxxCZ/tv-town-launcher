@@ -68,7 +68,45 @@ final class UnlockPanel extends TvCard {
     @Nullable
     private java.util.function.LongSupplier breakLeft;
     private boolean breakOverSent;
-    private static final String[] TIPS = {"Stretch your legs", "Have a glass of water", "Look out of the window"};
+    /** What to do instead of the TV: a new one every 10 seconds, in the break and under the lock. */
+    static final String[] TIPS = {
+            "Look out of the window",
+            "Tell your brother you love him",
+            "Check your to-do list",
+            "Count your toes. All still there?",
+            "Have a glass of water",
+            "Thank your parents for all they do for you",
+            "The sofa asked for a break from you",
+            "Tidy up one thing. Just one!",
+            "Stretch your legs",
+            "Give someone a hug",
+            "Outside there is 3D with no glasses",
+            "Is your school bag packed for tomorrow?",
+            "Do ten jumping jacks",
+            "Ask Mum or Dad if they need a hand",
+            "Your socks miss the laundry basket",
+            "Read a few pages of a book",
+            "Rest your eyes: look far away",
+            "Tell someone at home a joke",
+            "Talk to a flower. Politely.",
+            "Is there a full bin waiting for you?",
+            "Sit up straight. Yes, you.",
+            "Call Grandma or Grandpa",
+            "The fridge will not change if you open it again",
+            "Draw something silly",
+            "Touch your toes. Or at least wave at them.",
+            "Say something nice to the next person you see",
+            "Water the plants, they can't ask",
+            "The remote also needs a rest",
+            "Go outside for a bit",
+            "Help set the table",
+            "Walk like a penguin to the kitchen",
+            "Plan something fun with your family",
+            "Brushed your teeth today? Really?",
+            "Play with your brother or sister",
+            "Find the other sock. Legend says it exists.",
+            "Take three deep breaths",
+    };
 
     private int step = PICK;
     private int pickRow, pickCol = 1;   // PICK: the focused row (index into pickRows) and tile in it
@@ -496,6 +534,15 @@ final class UnlockPanel extends TvCard {
         else if (step == HOW) drawHow(c, card, cx);
         else if (step == WAIT) drawWait(c, card, cx);
         else drawCustom(c, card, cx);
+        // a locked screen (not the TV's settings): something to do instead, under the card
+        if (opaque && !codeOnly && step != BREAK) {
+            c.drawText(fit(tip(), big, getWidth() - 200 * k), cx, card.bottom + 100 * k, big);
+            postInvalidateDelayed(10_000 - SystemClock.uptimeMillis() % 10_000);
+        }
+    }
+
+    private static String tip() {
+        return L10n.t(TIPS[(int) (SystemClock.uptimeMillis() / 10_000 % TIPS.length)]);
     }
 
     private void drawBreak(Canvas c, RectF card, float cx) {
@@ -508,7 +555,7 @@ final class UnlockPanel extends TvCard {
         c.drawText(L10n.t("Break"), cx, card.top + 120 * k, head);
         c.drawText(String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60), cx, centreY(huge, card.top + 300 * k), huge);
         // a new tip every 10 seconds
-        c.drawText(fit(L10n.t(TIPS[(int) (SystemClock.uptimeMillis() / 10_000 % TIPS.length)]), mid, card.width() - 100 * k), cx, card.top + 440 * k, mid);
+        c.drawText(fit(tip(), mid, card.width() - 100 * k), cx, card.top + 440 * k, mid);
         tile(c, new RectF(cx - 300 * k, card.top + 520 * k, cx + 300 * k, card.top + 590 * k), L10n.t("OK: end the break with the code"), true, false, big, true);
         hint(c, card, cancelLabel.isEmpty() ? L10n.t("Back") : cancelLabel);
         postInvalidateDelayed(500);
