@@ -45,6 +45,17 @@ public class HomePicksTest {
     }
 
     @Test
+    public void nextEpisodeFromTodayOn() throws Exception {
+        long now = at("2026-12-25") + 20 * 3600_000L;
+        assertEquals("Today · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-25"), now).line);
+        assertEquals("Tomorrow · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-26"), now).line);
+        assertEquals("8.1. · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2027-01-08"), now).line);
+        assertNull(HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-24"), now));
+        assertNull(HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2027-06-01"), now));
+        assertNull(HomePicks.nextEpisode(series("last_episode_to_air", 2, 5, "2026-12-26"), now));
+    }
+
+    @Test
     public void picksTakeTurns() {
         assertEquals(Arrays.asList(1, 9, 2, 3), HomePicks.inTurn(Arrays.asList(1, 2, 3), Arrays.asList(9, 1)));
     }

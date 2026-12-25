@@ -17,8 +17,8 @@ import java.util.Set;
 
 /**
  * Home's pages from Trakt, under Continue watching: new seasons of series you watch, then films and series for you
- * (Trakt's suggestions from what you watched and rated, in turn with what's popular there now). Needs a Trakt sign-in
- * and TMDB; a page with nothing in it isn't there.
+ * (Trakt's suggestions from what you watched and rated, in turn with what's popular there now), then the next episodes
+ * of the series you watch. Needs a Trakt sign-in and TMDB; a page with nothing in it isn't there.
  */
 final class HomePicks {
 
@@ -49,27 +49,44 @@ final class HomePicks {
         List<Page> out = new ArrayList<>();
         if (!wanted(c)) return out;
         Set<String> seen = new HashSet<>(Library.watched(c));
+        // The series you watch: Trakt's (last watched first), then those saved or marked Watched here.
+        java.util.Map<Integer, Integer> shows = new java.util.LinkedHashMap<>();   // TMDB id → last season seen (0: not known)
         try {
-            List<Tmdb.Title> fresh = new ArrayList<>();
-            List<int[]> shows = watchedShows(new JSONArray(Trakt.watchedShows(c)));
-            for (int i = 0; i < shows.size(); i++) seen.add("tv:" + shows.get(i)[0]);
-            for (int[] s : shows.subList(0, Math.min(MAX_SHOWS, shows.size()))) {
-                try {
-                    JSONObject o = Tmdb.series(c, s[0]);
-                    String line = newSeason(o, s[1], System.currentTimeMillis());
-                    if (line == null) continue;
-                    for (Tmdb.Title t : Tmdb.parse(new JSONArray().put(o), "tv")) {
-                        t.airLine = line;
-                        fresh.add(t);
-                    }
-                } catch (Exception ignored) {
-                    // that series: left out
-                }
+            for (int[] w : watchedShows(new JSONArray(Trakt.watchedShows(c)))) {
+                shows.put(w[0], w[1]);
+                seen.add("tv:" + w[0]);
             }
-            if (!fresh.isEmpty()) out.add(new Page(L10n.t("New seasons"), fresh, true));
         } catch (Exception e) {
-            android.util.Log.w("TVTown", "new seasons: " + e);
+            android.util.Log.w("TVTown", "watched series: " + e);
         }
+        for (Library.Entry e : Library.all(c)) {
+            if ("tv".equals(e.type) && e.tmdbId > 0 && (e.status == Library.WANT || e.status == Library.WATCHED) && !shows.containsKey(e.tmdbId))
+                shows.put(e.tmdbId, 0);
+        }
+        List<Tmdb.Title> fresh = new ArrayList<>(), coming = new ArrayList<>();
+        int asked = 0;
+        for (java.util.Map.Entry<Integer, Integer> w : shows.entrySet()) {
+            if (asked++ >= MAX_SHOWS) break;
+            try {
+                JSONObject o = Tmdb.series(c, w.getKey());
+                long now = System.currentTimeMillis();
+                String season = w.getValue() > 0 ? newSeason(o, w.getValue(), now) : null;
+                if (season != null) for (Tmdb.Title t : Tmdb.parse(new JSONArray().put(o), "tv")) {
+                    t.airLine = season;
+                    fresh.add(t);
+                }
+                Next next = nextEpisode(o, now);
+                if (next != null) for (Tmdb.Title t : Tmdb.parse(new JSONArray().put(o), "tv")) {
+                    t.airLine = next.line;
+                    t.airAt = next.at;
+                    coming.add(t);
+                }
+            } catch (Exception ignored) {
+                // that series: left out
+            }
+        }
+        coming.sort((x, y) -> Long.compare(x.airAt, y.airAt));
+        if (!fresh.isEmpty()) out.add(new Page(L10n.t("New seasons"), fresh, true));
         for (String type : new String[]{"movie", "tv"}) {
             try {
                 List<Integer> ids = inTurn(Trakt.recommended(c, type), Trakt.trending(c, type));
@@ -89,7 +106,30 @@ final class HomePicks {
                 android.util.Log.w("TVTown", "Trakt picks: " + e);
             }
         }
+        if (!coming.isEmpty()) out.add(new Page(L10n.t("Upcoming"), coming, false));
         return out;
+    }
+
+    static final class Next {
+        final long at;
+        final String line;
+
+        Next(long at, String line) {
+            this.at = at;
+            this.line = line;
+        }
+    }
+
+    /** The next episode if it airs from today to two months on: "Tomorrow · S3 E4"; else null. */
+    @Nullable
+    static Next nextEpisode(JSONObject series, long now) {
+        JSONObject next = series.optJSONObject("next_episode_to_air");
+        if (next == null) return null;
+        long at = day(next.optString("air_date")), today = day(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now)));
+        if (at < today || at - today > SOON_DAYS * DAY) return null;
+        long days = Math.round((at - today) / (double) DAY);
+        String when = days == 0 ? L10n.t("Today") : days == 1 ? L10n.t("Tomorrow") : new SimpleDateFormat("d.M.", Locale.US).format(new Date(at));
+        return new Next(at, when + " · S" + next.optInt("season_number") + " E" + next.optInt("episode_number"));
     }
 
     /** One from each in turn, each id once. */

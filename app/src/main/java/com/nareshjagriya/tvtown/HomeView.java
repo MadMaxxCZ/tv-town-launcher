@@ -3067,7 +3067,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Cont ct = new Cont();
         ct.title = t.title;
         ct.pkg = "watchlist";
-        ct.app = picks.get(pickAt).name;
+        ct.app = t.airLine != null ? t.airLine : picks.get(pickAt).name;   // the date, where there is one, shows on the card
         ct.image = t.poster();
         ct.poster = t.poster();
         ct.line = t.airLine != null ? t.airLine : (t.isSeries() ? L10n.t("Series") : L10n.t("Film")) + (t.year > 0 ? " · " + t.year : "");

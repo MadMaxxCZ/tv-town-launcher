@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 (25 December 2026)
+
+### What's new
+
+- **Upcoming on Home:** under Series for you, when the next episode of each series you watch airs (the next two months, soonest first).
+
 ## 1.7.1 (23 December 2026)
 
 ### What's new
