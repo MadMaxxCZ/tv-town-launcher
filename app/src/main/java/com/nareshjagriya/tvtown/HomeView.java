@@ -3067,7 +3067,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         Cont ct = new Cont();
         ct.title = t.title;
         ct.pkg = "watchlist";
-        ct.app = t.airLine != null ? t.airLine : picks.get(pickAt).name;   // the date, where there is one, shows on the card
+        ct.app = picks.get(pickAt).upcoming ? "" : t.airLine != null ? t.airLine : picks.get(pickAt).name;   // Upcoming has its own label
         ct.image = t.poster();
         ct.poster = t.poster();
         ct.line = t.airLine != null ? t.airLine : (t.isSeries() ? L10n.t("Series") : L10n.t("Film")) + (t.year > 0 ? " · " + t.year : "");
@@ -3261,7 +3261,10 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             s.colour = 0xFFED1C24;
             s.card = t.poster();
             s.picture = t.backdropLarge();
-            s.line = (t.airLine != null ? t.airLine + " · " : "") + (t.isSeries() ? L10n.t("Series") : L10n.t("Film"))
+            String air = t.airLine;
+            if (picks.get(pickAt).upcoming)
+                air = HomePicks.dayName(t.airAt) + " · " + HomePicks.inDays(HomePicks.daysTo(t.airAt, System.currentTimeMillis())) + " · " + t.airLine;
+            s.line = (air != null ? air + " · " : "") + (t.isSeries() ? L10n.t("Series") : L10n.t("Film"))
                     + (t.year > 0 ? " · " + t.year : "") + (t.rating > 0 ? String.format(Locale.US, " · ★ %.1f", t.rating) : "");
             s.story = t.overview;
             s.hint = L10n.t("OK to open");
@@ -3763,6 +3766,7 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
             }
             if (lift > 0.5f) Frost.posterRing(c, r, 18 * k, k);   // the white edge hugs the chosen cover
             else Frost.posterDim(c, r, 18 * k);
+            if (trakt && picks.get(pickAt).upcoming) airLabel(c, r, picks.get(pickAt).items.get(i));   // over the dimming: always readable
             if (false) {
             }
             c.restore();
@@ -3772,6 +3776,26 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
     }
 
     private int floatPageOf = Integer.MIN_VALUE;
+
+    /** The foot of an Upcoming card: how long until the episode (large), the day, and which episode. */
+    private void airLabel(Canvas c, RectF r, Tmdb.Title t) {
+        int days = HomePicks.daysTo(t.airAt, System.currentTimeMillis());
+        RectF band = new RectF(r.left + 6 * k, r.bottom - 124 * k, r.right - 6 * k, r.bottom - 6 * k);
+        gFill.setShader(null);
+        gFill.setColor(days <= 1 ? 0xFFC2317A : 0xFF171226);   // today and tomorrow stand out
+        c.drawRoundRect(band, 14 * k, 14 * k, gFill);
+        float room = band.width() - 14 * k;
+        String[] text = {HomePicks.inDays(days), HomePicks.dayName(t.airAt), t.airLine};
+        Paint[] paint = {nk.inter(32, 800, 0, Color.WHITE), nk.inter(20, 700, 0, Color.WHITE), nk.inter(19, 600, 0, 0xD9FFFFFF)};
+        float[] base = {46, 78, 105};
+        for (int i = 0; i < 3; i++) {
+            float w = paint[i].measureText(text[i]);
+            c.save();
+            if (w > room) c.scale(room / w, 1, band.centerX(), 0);   // a long day name: narrowed, never cut
+            c.drawText(text[i], band.centerX() - w / 2, band.top + base[i] * k, paint[i]);
+            c.restore();
+        }
+    }
     private float floatFrom, floatTo, floatScrollFrom, floatScrollTo;
     private long floatAt;
 

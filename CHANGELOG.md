@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (26 December 2026)
+
+### What's new
+
+- **Upcoming, easier to read:** each card says in large letters how long until the episode, on which day, and which one.
+
 ## 1.8.0 (25 December 2026)
 
 ### What's new

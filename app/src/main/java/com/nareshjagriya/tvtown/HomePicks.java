@@ -29,6 +29,7 @@ final class HomePicks {
         final String name;
         final List<Tmdb.Title> items;
         final boolean seasons;   // new seasons: these also lead the top picture
+        boolean upcoming;        // next episodes: airAt is the day, airLine the episode ("S3 E4")
 
         Page(String name, List<Tmdb.Title> items, boolean seasons) {
             this.name = name;
@@ -106,7 +107,11 @@ final class HomePicks {
                 android.util.Log.w("TVTown", "Trakt picks: " + e);
             }
         }
-        if (!coming.isEmpty()) out.add(new Page(L10n.t("Upcoming"), coming, false));
+        if (!coming.isEmpty()) {
+            Page p = new Page(L10n.t("Upcoming"), coming, false);
+            p.upcoming = true;
+            out.add(p);
+        }
         return out;
     }
 
@@ -120,16 +125,34 @@ final class HomePicks {
         }
     }
 
-    /** The next episode if it airs from today to two months on: "Tomorrow · S3 E4"; else null. */
+    /** The next episode if it airs from today to two months on; else null. */
     @Nullable
     static Next nextEpisode(JSONObject series, long now) {
         JSONObject next = series.optJSONObject("next_episode_to_air");
         if (next == null) return null;
         long at = day(next.optString("air_date")), today = day(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now)));
         if (at < today || at - today > SOON_DAYS * DAY) return null;
-        long days = Math.round((at - today) / (double) DAY);
-        String when = days == 0 ? L10n.t("Today") : days == 1 ? L10n.t("Tomorrow") : new SimpleDateFormat("d.M.", Locale.US).format(new Date(at));
-        return new Next(at, when + " · S" + next.optInt("season_number") + " E" + next.optInt("episode_number"));
+        return new Next(at, "S" + next.optInt("season_number") + " E" + next.optInt("episode_number"));
+    }
+
+    /** How many days from today the date is (both at midnight); never below 0. */
+    static int daysTo(long at, long now) {
+        long today = day(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now)));
+        return (int) Math.max(0, Math.round((at - today) / (double) DAY));
+    }
+
+    /** "Today", "Tomorrow", "in 3 days". The two plural keys read the same in English; Czech needs both. */
+    static String inDays(int days) {
+        if (days == 0) return L10n.t("Today");
+        if (days == 1) return L10n.t("Tomorrow");
+        return String.format(days < 5 ? L10n.t("in %1$d days") : L10n.t("in %d days"), days);
+    }
+
+    /** "Tuesday 29.12." in the language in use. */
+    static String dayName(long at) {
+        Locale l = L10n.translated() ? new Locale(Lang.code()) : Locale.ENGLISH;
+        String s = new SimpleDateFormat("EEEE d.M.", l).format(new Date(at));
+        return s.substring(0, 1).toUpperCase(l) + s.substring(1);
     }
 
     /** One from each in turn, each id once. */

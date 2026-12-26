@@ -47,9 +47,11 @@ public class HomePicksTest {
     @Test
     public void nextEpisodeFromTodayOn() throws Exception {
         long now = at("2026-12-25") + 20 * 3600_000L;
-        assertEquals("Today · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-25"), now).line);
-        assertEquals("Tomorrow · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-26"), now).line);
-        assertEquals("8.1. · S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2027-01-08"), now).line);
+        assertEquals("S2 E5", HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-25"), now).line);
+        assertEquals("Today", HomePicks.inDays(HomePicks.daysTo(at("2026-12-25"), now)));
+        assertEquals("Tomorrow", HomePicks.inDays(HomePicks.daysTo(at("2026-12-26"), now)));
+        assertEquals("in 14 days", HomePicks.inDays(HomePicks.daysTo(at("2027-01-08"), now)));
+        assertEquals("Friday 8.1.", HomePicks.dayName(at("2027-01-08")));
         assertNull(HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2026-12-24"), now));
         assertNull(HomePicks.nextEpisode(series("next_episode_to_air", 2, 5, "2027-06-01"), now));
         assertNull(HomePicks.nextEpisode(series("last_episode_to_air", 2, 5, "2026-12-26"), now));

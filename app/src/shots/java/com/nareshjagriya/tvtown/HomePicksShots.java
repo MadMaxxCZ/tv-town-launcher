@@ -40,6 +40,43 @@ public class HomePicksShots {
     }
 
     @Test
+    public void upcomingInCzech() throws Exception {
+        android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        HomeView home = new HomeView(act, null);
+        act.setContentView(home);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        java.lang.reflect.Field welcome = HomeView.class.getDeclaredField("sheet");
+        welcome.setAccessible(true);
+        welcome.set(home, null);
+        Lang.choose(act, "cs");
+        L10n.init(act);
+        HomePicks.Page p = page("Brzy", false, "Severance", "The Last of Us", "Dark", "Fargo", "Andor");
+        p.upcoming = true;
+        java.util.Calendar day = java.util.Calendar.getInstance();
+        day.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        day.set(java.util.Calendar.MINUTE, 0);
+        day.set(java.util.Calendar.SECOND, 0);
+        day.set(java.util.Calendar.MILLISECOND, 0);
+        int[] in = {0, 1, 3, 6, 39};
+        for (int i = 0; i < p.items.size(); i++) {
+            java.util.Calendar at = (java.util.Calendar) day.clone();
+            at.add(java.util.Calendar.DATE, in[i]);
+            p.items.get(i).airAt = at.getTimeInMillis();
+            p.items.get(i).airLine = "S2 E" + (i + 3);
+        }
+        assertEquals("za 3 dny", HomePicks.inDays(3));
+        assertEquals("za 6 dn\u00ed", HomePicks.inDays(6));
+        home.showPicks(java.util.Collections.singletonList(p));
+        press(home, KeyEvent.KEYCODE_DPAD_DOWN);
+        press(home, KeyEvent.KEYCODE_DPAD_RIGHT);
+        press(home, KeyEvent.KEYCODE_DPAD_RIGHT);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
+        Shots.save(home, "home-upcoming");
+        Lang.choose(act, "");
+        L10n.init(act);
+    }
+
+    @Test
     public void downThroughThePages() throws Exception {
         android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
         HomeView home = new HomeView(act, null);
