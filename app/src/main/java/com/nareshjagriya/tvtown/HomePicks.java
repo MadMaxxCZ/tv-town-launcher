@@ -130,7 +130,7 @@ final class HomePicks {
     static Next nextEpisode(JSONObject series, long now) {
         JSONObject next = series.optJSONObject("next_episode_to_air");
         if (next == null) return null;
-        long at = day(next.optString("air_date")), today = day(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now)));
+        long at = airDay(series, next, Style.country()), today = day(new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now)));
         if (at < today || at - today > SOON_DAYS * DAY) return null;
         return new Next(at, "S" + next.optInt("season_number") + " E" + next.optInt("episode_number"));
     }
@@ -194,15 +194,36 @@ final class HomePicks {
     static String newSeason(JSONObject series, int seen, long now) {
         JSONObject last = series.optJSONObject("last_episode_to_air"), next = series.optJSONObject("next_episode_to_air");
         if (last != null && last.optInt("season_number") == seen + 1) {
-            long at = day(last.optString("air_date"));
+            long at = airDay(series, last, Style.country());
             if (at > 0 && now - at < OUT_DAYS * DAY) return L10n.t("New season") + " " + (seen + 1);
         }
         if (next != null && next.optInt("season_number") == seen + 1 && next.optInt("episode_number") == 1) {
-            long at = day(next.optString("air_date"));
+            long at = airDay(series, next, Style.country());
             if (at > 0 && at - now < SOON_DAYS * DAY)
                 return L10n.t("New season") + " " + (seen + 1) + L10n.t(" from ") + new SimpleDateFormat("d.M.", Locale.US).format(new Date(at));
         }
         return null;
+    }
+
+    /**
+     * The day an episode can be watched here (midnight; 0: unknown). TMDB gives a Showtime series its US Sunday
+     * broadcast, but it streams earlier: on SkyShowtime in Czechia and Slovakia the day before.
+     */
+    static long airDay(JSONObject series, JSONObject episode, String country) {
+        long at = day(episode.optString("air_date"));
+        if (at <= 0 || !"CZ".equals(country) && !"SK".equals(country)) return at;
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(at);
+        if (c.get(java.util.Calendar.DAY_OF_WEEK) != java.util.Calendar.SUNDAY) return at;
+        JSONArray networks = series.optJSONArray("networks");
+        for (int i = 0; networks != null && i < networks.length(); i++) {
+            JSONObject n = networks.optJSONObject(i);
+            if (n != null && n.optString("name").contains("Showtime")) {
+                c.add(java.util.Calendar.DAY_OF_MONTH, -1);
+                return c.getTimeInMillis();
+            }
+        }
+        return at;
     }
 
     private static long day(String ymd) {

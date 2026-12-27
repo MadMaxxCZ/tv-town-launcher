@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.3 (27 December 2026)
+
+### Fixes
+
+- **Upcoming, Showtime series (such as Dexter):** in Czechia and Slovakia the day shown is Saturday, when the episode arrives on SkyShowtime, not the Sunday of the US TV broadcast.
+
 ## 1.8.2 (27 December 2026)
 
 ### Fixes

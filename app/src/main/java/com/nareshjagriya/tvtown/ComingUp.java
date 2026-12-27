@@ -54,7 +54,7 @@ final class ComingUp {
                 JSONObject o = Tmdb.series(ctx, e.tmdbId);
                 JSONObject next = o.optJSONObject("next_episode_to_air");
                 if (next == null) continue;
-                long at = day(next.optString("air_date"));
+                long at = HomePicks.airDay(o, next, Style.country());
                 if (at < from || at > until) continue;
                 List<Tmdb.Title> one = Tmdb.parse(new JSONArray().put(o), "tv");
                 if (one.isEmpty()) continue;
@@ -81,9 +81,9 @@ final class ComingUp {
             if (out.size() >= 15) break;
             if (t.poster() == null && t.backdropCard() == null) continue;
             try {
-                JSONObject next = Tmdb.series(ctx, t.id).optJSONObject("next_episode_to_air");
+                JSONObject series = Tmdb.series(ctx, t.id), next = series.optJSONObject("next_episode_to_air");
                 if (next == null) continue;
-                long at = day(next.optString("air_date"));
+                long at = HomePicks.airDay(series, next, Style.country());
                 if (at < from || at > from + 14 * DAY) continue;
                 t.airAt = at;
                 t.airLine = when(at) + "  ·  S" + next.optInt("season_number") + " E" + next.optInt("episode_number");

@@ -58,6 +58,16 @@ public class HomePicksTest {
     }
 
     @Test
+    public void showtimeSeriesComeOnSaturdayHere() throws Exception {
+        JSONObject ep = new JSONObject().put("air_date", "2026-12-27");   // a Sunday
+        JSONObject showtime = new JSONObject().put("networks", new JSONArray().put(new JSONObject().put("name", "Paramount+ with Showtime")));
+        assertEquals(at("2026-12-26"), HomePicks.airDay(showtime, ep, "CZ"));
+        assertEquals(at("2026-12-27"), HomePicks.airDay(showtime, ep, "US"));
+        assertEquals(at("2026-12-27"), HomePicks.airDay(new JSONObject(), ep, "CZ"));
+        assertEquals(at("2026-12-25"), HomePicks.airDay(showtime, new JSONObject().put("air_date", "2026-12-25"), "CZ"));
+    }
+
+    @Test
     public void picksTakeTurns() {
         assertEquals(Arrays.asList(1, 9, 2, 3), HomePicks.inTurn(Arrays.asList(1, 2, 3), Arrays.asList(9, 1)));
     }
