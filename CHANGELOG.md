@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2 (27 December 2026)
+
+### Fixes
+
+- **Next episode from Kodi:** what Kodi's library says now replaces the older card TV Town made from watching Kodi play, and an episode left half-watched long ago no longer hides the show's next one.
+- **Trakt, series known by a local name:** episodes are now marked watched for a series Kodi names in your language (such as "V temnotách" for Nocturne).
+
 ## 1.8.1 (26 December 2026)
 
 ### What's new

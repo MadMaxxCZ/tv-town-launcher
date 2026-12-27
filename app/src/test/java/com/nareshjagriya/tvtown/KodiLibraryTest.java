@@ -65,4 +65,23 @@ public class KodiLibraryTest {
         assertEquals(5, KodiLibrary.nextAfter(left, 1, 4).id);
         org.junit.Assert.assertNull(KodiLibrary.nextAfter(left, 2, 1));
     }
+
+    private static KodiLibrary.Progress ep(int show, int season, int episode, long playedAt) {
+        KodiLibrary.Progress p = new KodiLibrary.Progress();
+        p.tvshowid = show;
+        p.season = season;
+        p.episode = episode;
+        p.playedAt = playedAt;
+        return p;
+    }
+
+    @Test
+    public void anOldHalfEpisodeYouPassedIsDropped() {
+        java.util.List<KodiLibrary.Progress> got = KodiLibrary.current(
+                java.util.Arrays.asList(ep(1, 1, 5, 50), ep(1, 1, 1, 10), ep(2, 1, 2, 5), ep(3, 1, 4, 90)),
+                java.util.Arrays.asList(ep(2, 1, 6, 80), ep(3, 1, 1, 95)));
+        assertEquals(2, got.size());   // show 1: the latest half only; show 2: passed; show 3: rewatching an older one keeps it
+        assertEquals(5, got.get(0).episode);
+        assertEquals(3, got.get(1).tvshowid);
+    }
 }

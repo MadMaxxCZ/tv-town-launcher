@@ -279,7 +279,7 @@ final class Trakt {
     static void sawUpTo(Context c, String show, int season, int episode) {
         if (!connected(c) || !option(c, EPISODES) || show == null || show.trim().isEmpty() || season < 1 || episode < 0 || season == 1 && episode == 0) return;
         Context app = c.getApplicationContext();
-        String once = "u:" + plain(show) + ":" + season + ":" + episode;
+        String once = "u2:" + plain(show) + ":" + season + ":" + episode;
         if (prefs(app).getBoolean(once, false)) return;
         SEND.execute(() -> {
             if (prefs(app).getBoolean(once, false)) return;
@@ -327,16 +327,38 @@ final class Trakt {
         return out;
     }
 
-    /** The series with exactly this name (Trakt's best match first), or 0: a near miss must not mark the wrong one. */
+    /**
+     * The series with exactly this name, or 0: a near miss must not mark the wrong one. Its own title first (Trakt's best
+     * match of those); else the one series that goes by this name in the TV's language ("V temnotách" is Nocturne).
+     */
     private static int showId(Context c, String name) throws Exception {
-        JSONArray a = new JSONArray(get(c, "/search/show?fields=title&limit=10&query=" + URLEncoder.encode(name.trim(), "UTF-8")));
+        JSONArray a = new JSONArray(get(c, "/search/show?fields=title,translations&limit=10&query=" + URLEncoder.encode(name.trim(), "UTF-8")));
+        List<Integer> found = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) {
             JSONObject show = a.getJSONObject(i).optJSONObject("show");
-            if (show == null || !plain(show.optString("title")).equals(plain(name))) continue;
-            JSONObject ids = show.optJSONObject("ids");
-            return ids == null ? 0 : ids.optInt("trakt");
+            JSONObject ids = show == null ? null : show.optJSONObject("ids");
+            if (ids == null) continue;
+            if (plain(show.optString("title")).equals(plain(name))) return ids.optInt("trakt");
+            found.add(ids.optInt("trakt"));
         }
-        return 0;
+        String lang = Lang.code();
+        if ("en".equals(lang)) return 0;
+        int match = 0;
+        for (int id : found.subList(0, Math.min(5, found.size()))) {
+            if (!translated(new JSONArray(get(c, "/shows/" + id + "/translations/" + lang)), name)) continue;
+            if (match != 0) return 0;   // two go by it: neither is marked
+            match = id;
+        }
+        return match;
+    }
+
+    /** True when one of Trakt's translations has exactly this title. */
+    static boolean translated(JSONArray translations, String name) {
+        for (int i = 0; i < translations.length(); i++) {
+            JSONObject t = translations.optJSONObject(i);
+            if (t != null && plain(t.optString("title")).equals(plain(name))) return true;
+        }
+        return false;
     }
 
     private static synchronized void queue(Context c, String path, JSONObject body) throws Exception {

@@ -215,13 +215,16 @@ final class KodiLibrary {
         JSONArray props = new JSONArray().put("title").put("showtitle").put("season").put("episode").put("tvshowid").put("resume").put("lastplayed");
         JSONObject ep = new JSONObject().put("properties", props).put("filter", inprogress).put("sort", sort).put("limits", limits);
         List<Progress> half = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", ep).getJSONObject("result").optJSONArray("episodes"), "episode");
-        out.addAll(half);
-        java.util.Set<Integer> shows = new java.util.HashSet<>();
-        for (Progress p : half) shows.add(p.tvshowid);
         JSONObject seen = new JSONObject().put("properties", props).put("sort", sort).put("limits", new JSONObject().put("start", 0).put("end", 12))
                 .put("filter", new JSONObject().put("field", "playcount").put("operator", "greaterthan").put("value", "0"));
+        List<Progress> done = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", seen).getJSONObject("result").optJSONArray("episodes"), "episode");
+        java.util.Set<Integer> shows = new java.util.HashSet<>();
+        for (Progress p : current(half, done)) {
+            out.add(p);
+            shows.add(p.tvshowid);
+        }
         int asked = 0;
-        for (Progress last : parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", seen).getJSONObject("result").optJSONArray("episodes"), "episode")) {
+        for (Progress last : done) {
             if (asked >= 4 || !shows.add(last.tvshowid)) continue;   // the latest episode of each show, a few shows
             asked++;
             JSONObject rest = new JSONObject().put("tvshowid", last.tvshowid).put("properties", props)
@@ -237,6 +240,22 @@ final class KodiLibrary {
             }
         }
         java.util.Collections.sort(out, (a, b) -> Long.compare(b.playedAt, a.playedAt));
+        return out;
+    }
+
+    /**
+     * The half-watched episodes still worth going back to, one a show (the latest played). One you have since passed
+     * (a later episode watched afterwards) is dropped, so it doesn't hide the show's real next episode.
+     */
+    static List<Progress> current(List<Progress> half, List<Progress> done) {
+        List<Progress> out = new ArrayList<>();
+        java.util.Set<Integer> shows = new java.util.HashSet<>();
+        for (Progress p : half) {   // latest played first
+            boolean passed = false;
+            for (Progress d : done)
+                passed |= d.tvshowid == p.tvshowid && d.playedAt > p.playedAt && d.season * 100_000 + d.episode > p.season * 100_000 + p.episode;
+            if (!passed && shows.add(p.tvshowid)) out.add(p);
+        }
         return out;
     }
 

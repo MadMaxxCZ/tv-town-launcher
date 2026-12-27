@@ -1465,9 +1465,17 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 for (KodiLibrary.Progress p : KodiTitles.progress(ctx)) {
                     String name = "movie".equals(p.kind) ? p.title : p.show;
                     if (name == null || name.isEmpty()) continue;
+                    // Kodi's library knows the episode: it replaces what was only seen or listed for Kodi under the same name,
+                    // unless that is clearly newer (played through an add-on since).
                     boolean have = false;
-                    for (Cont x : found) have |= x.title != null && x.title.equalsIgnoreCase(name);
+                    Cont old = null;
+                    for (Cont x : found) {
+                        if (x.title == null || !x.title.equalsIgnoreCase(name)) continue;
+                        if (Services.KODI.pkg.equals(x.pkg) && !(x.intentUri != null && x.intentUri.startsWith("kodi:")) && x.at - p.playedAt < 3 * 3600_000L) old = x;
+                        else have = true;
+                    }
                     if (have) continue;
+                    if (old != null) found.remove(old);
                     Cont ct = new Cont();
                     ct.pkg = Services.KODI.pkg;
                     ct.app = "Kodi";
@@ -1482,7 +1490,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                     String leftText = left > 60_000 ? (left / 3_600_000 > 0 ? left / 3_600_000 + " h " : "") + (left / 60_000) % 60 + L10n.t(" min left") : "";
                     ct.line = place + "Kodi" + (leftText.isEmpty() ? "" : "  \u00B7  " + leftText);
                     ct.meta = ct.line;
-                    ct.at = p.playedAt;
+                    ct.at = old != null ? Math.max(old.at, p.playedAt) : p.playedAt;
+                    if (ct.image == null && old != null) ct.image = old.image;
                     found.add(ct);
                 }
             }
