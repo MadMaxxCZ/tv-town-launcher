@@ -150,7 +150,7 @@ final class KodiLibrary {
         String title = "", show = "";
         int id, tvshowid, season, episode, year;
         long resumeMs, totalMs, playedAt;
-        boolean next;
+        boolean next, seen;   // seen: marked watched in Kodi
     }
 
     /** Kodi writes "2026-12-08 21:05:33" (the TV's own time). */
@@ -178,6 +178,7 @@ final class KodiLibrary {
             p.season = o.optInt("season");
             p.episode = o.optInt("episode");
             p.year = o.optInt("year");
+            p.seen = o.optInt("playcount") > 0;
             JSONObject r = o.optJSONObject("resume");
             if (r != null) {
                 p.resumeMs = Math.round(r.optDouble("position", 0) * 1000);
@@ -187,17 +188,6 @@ final class KodiLibrary {
             if (p.id > 0) out.add(p);
         }
         return out;
-    }
-
-    /** The first episode that comes after (season, episode) and is not watched: the next one to watch; null when there is none. */
-    @Nullable
-    static Progress nextAfter(List<Progress> unwatched, int season, int episode) {
-        Progress best = null;
-        for (Progress p : unwatched) {
-            if (p.season * 100_000 + p.episode <= season * 100_000 + episode) continue;
-            if (best == null || p.season * 100_000 + p.episode < best.season * 100_000 + best.episode) best = p;
-        }
-        return best;
     }
 
     /**
@@ -212,51 +202,57 @@ final class KodiLibrary {
         JSONObject mv = new JSONObject().put("properties", new JSONArray().put("title").put("year").put("resume").put("lastplayed"))
                 .put("filter", inprogress).put("sort", sort).put("limits", limits);
         out.addAll(parseProgress(call(port, user, password, "VideoLibrary.GetMovies", mv).getJSONObject("result").optJSONArray("movies"), "movie"));
-        JSONArray props = new JSONArray().put("title").put("showtitle").put("season").put("episode").put("tvshowid").put("resume").put("lastplayed");
+        JSONArray props = new JSONArray().put("title").put("showtitle").put("season").put("episode").put("tvshowid").put("resume").put("lastplayed").put("playcount");
+        // the shows played last: half-watched ones, then watched ones
         JSONObject ep = new JSONObject().put("properties", props).put("filter", inprogress).put("sort", sort).put("limits", limits);
-        List<Progress> half = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", ep).getJSONObject("result").optJSONArray("episodes"), "episode");
-        JSONObject seen = new JSONObject().put("properties", props).put("sort", sort).put("limits", new JSONObject().put("start", 0).put("end", 12))
+        JSONObject seen = new JSONObject().put("properties", props).put("sort", sort).put("limits", new JSONObject().put("start", 0).put("end", 24))
                 .put("filter", new JSONObject().put("field", "playcount").put("operator", "greaterthan").put("value", "0"));
-        List<Progress> done = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", seen).getJSONObject("result").optJSONArray("episodes"), "episode");
-        java.util.Set<Integer> shows = new java.util.HashSet<>();
-        for (Progress p : current(half, done)) {
-            out.add(p);
-            shows.add(p.tvshowid);
-        }
-        int asked = 0;
-        for (Progress last : done) {
-            if (asked >= 4 || !shows.add(last.tvshowid)) continue;   // the latest episode of each show, a few shows
-            asked++;
-            JSONObject rest = new JSONObject().put("tvshowid", last.tvshowid).put("properties", props)
-                    .put("filter", new JSONObject().put("field", "playcount").put("operator", "is").put("value", "0"))
-                    .put("limits", new JSONObject().put("start", 0).put("end", 60));
-            List<Progress> left = parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", rest).getJSONObject("result").optJSONArray("episodes"), "episode");
-            Progress next = nextAfter(left, last.season, last.episode);
-            if (next != null) {
-                next.next = true;
-                next.show = last.show;
-                next.playedAt = last.playedAt;   // sits where you last watched the show
-                out.add(next);
-            }
+        java.util.Set<Integer> shows = new java.util.LinkedHashSet<>();
+        for (JSONObject ask : new JSONObject[]{ep, seen})
+            for (Progress p : parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", ask).getJSONObject("result").optJSONArray("episodes"), "episode"))
+                if (shows.size() < 8) shows.add(p.tvshowid);
+        for (int show : shows) {   // where you are in each: from all its episodes, marked ones too
+            JSONObject all = new JSONObject().put("tvshowid", show).put("properties", props);
+            Progress at = pick(parseProgress(call(port, user, password, "VideoLibrary.GetEpisodes", all).getJSONObject("result").optJSONArray("episodes"), "episode"),
+                    System.currentTimeMillis());
+            if (at != null) out.add(at);
         }
         java.util.Collections.sort(out, (a, b) -> Long.compare(b.playedAt, a.playedAt));
         return out;
     }
 
+    private static int place(Progress p) {
+        return p.season * 100_000 + p.episode;
+    }
+
     /**
-     * The half-watched episodes still worth going back to, one a show (the latest played). One you have since passed
-     * (a later episode watched afterwards) is dropped, so it doesn't hide the show's real next episode.
+     * Where you are in one series, from all its episodes: the one after the furthest you have watched (marked by hand
+     * counts, though Kodi keeps no date for it). A half-watched one instead when it is further on, or is one you went
+     * back to in the last two days. Null: nothing watched or begun, or nothing left. Specials don't count.
      */
-    static List<Progress> current(List<Progress> half, List<Progress> done) {
-        List<Progress> out = new ArrayList<>();
-        java.util.Set<Integer> shows = new java.util.HashSet<>();
-        for (Progress p : half) {   // latest played first
-            boolean passed = false;
-            for (Progress d : done)
-                passed |= d.tvshowid == p.tvshowid && d.playedAt > p.playedAt && d.season * 100_000 + d.episode > p.season * 100_000 + p.episode;
-            if (!passed && shows.add(p.tvshowid)) out.add(p);
+    @Nullable
+    static Progress pick(List<Progress> episodes, long now) {
+        Progress top = null, half = null;
+        long played = 0;
+        for (Progress p : episodes) {
+            if (p.season < 1) continue;
+            played = Math.max(played, p.playedAt);
+            if (p.seen && (top == null || place(p) > place(top))) top = p;
+            if (p.resumeMs > 0 && (half == null || p.playedAt > half.playedAt)) half = p;
         }
-        return out;
+        if (half != null && (top == null || place(half) > place(top) || now - half.playedAt < 2 * 86_400_000L && half.playedAt >= played)) return half;
+        if (top == null) return null;
+        Progress next = null;
+        for (Progress p : episodes) {
+            if (p.season < 1 || p.seen || place(p) <= place(top)) continue;
+            if (next == null || place(p) < place(next)) next = p;
+        }
+        if (next != null) {
+            next.next = true;
+            next.show = top.show;
+            next.playedAt = played;   // sits where you last watched the show
+        }
+        return next;
     }
 
     /** How many players Kodi has running (0: nothing is playing). */

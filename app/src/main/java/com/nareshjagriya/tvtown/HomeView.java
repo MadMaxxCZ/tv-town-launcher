@@ -1465,17 +1465,22 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                 for (KodiLibrary.Progress p : KodiTitles.progress(ctx)) {
                     String name = "movie".equals(p.kind) ? p.title : p.show;
                     if (name == null || name.isEmpty()) continue;
-                    // Kodi's library knows the episode: it replaces what was only seen or listed for Kodi under the same name,
-                    // unless that is clearly newer (played through an add-on since).
+                    // Kodi's library knows where you are: it replaces whatever else was seen or listed for Kodi under the
+                    // same name, unless that was on a later episode (played through an add-on).
                     boolean have = false;
-                    Cont old = null;
+                    List<Cont> old = new ArrayList<>();
                     for (Cont x : found) {
                         if (x.title == null || !x.title.equalsIgnoreCase(name)) continue;
-                        if (Services.KODI.pkg.equals(x.pkg) && !(x.intentUri != null && x.intentUri.startsWith("kodi:")) && x.at - p.playedAt < 3 * 3600_000L) old = x;
-                        else have = true;
+                        if (!Services.KODI.pkg.equals(x.pkg) || x.intentUri != null && x.intentUri.startsWith("kodi:")) {
+                            have = true;
+                            continue;
+                        }
+                        Trakt.Episode e = Trakt.parse(x.title, x.meta);
+                        if ("episode".equals(p.kind) && e != null && e.season * 100_000 + e.episode > p.season * 100_000 + p.episode) have = true;
+                        else old.add(x);
                     }
                     if (have) continue;
-                    if (old != null) found.remove(old);
+                    found.removeAll(old);
                     Cont ct = new Cont();
                     ct.pkg = Services.KODI.pkg;
                     ct.app = "Kodi";
@@ -1490,10 +1495,18 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
                     String leftText = left > 60_000 ? (left / 3_600_000 > 0 ? left / 3_600_000 + " h " : "") + (left / 60_000) % 60 + L10n.t(" min left") : "";
                     ct.line = place + "Kodi" + (leftText.isEmpty() ? "" : "  \u00B7  " + leftText);
                     ct.meta = ct.line;
-                    ct.at = old != null ? Math.max(old.at, p.playedAt) : p.playedAt;
-                    if (ct.image == null && old != null) ct.image = old.image;
+                    ct.at = p.playedAt;
+                    for (Cont x : old) {
+                        ct.at = Math.max(ct.at, x.at);
+                        if (ct.image == null) ct.image = x.image;
+                    }
                     found.add(ct);
                 }
+            }
+            for (Cont x : found) {   // a Kodi card that isn't from its library says so: it knows no episode to go on with
+                if (!Services.KODI.pkg.equals(x.pkg) || x.intentUri != null && x.intentUri.startsWith("kodi:")) continue;
+                x.line = (x.line == null ? "Kodi" : x.line) + "  \u00B7  " + L10n.t("not from Kodi's library");
+                x.meta = x.line;
             }
             found.sort((a, b) -> Long.compare(b.at, a.at));
             while (found.size() > 15) found.remove(found.size() - 1);
@@ -1916,7 +1929,8 @@ public class HomeView extends View implements Choreographer.FrameCallback, Glass
         } catch (java.net.URISyntaxException ignored) {
             // the app itself, below
         }
-        if (in == null && PhoneRemote.searchApp(c, ct.pkg, ct.title)) return;   // the app's own search, at that title
+        // Kodi takes a search and does nothing with it: it is just opened (below)
+        if (in == null && !Services.KODI.pkg.equals(ct.pkg) && PhoneRemote.searchApp(c, ct.pkg, ct.title)) return;   // the app's own search, at that title
         if (in == null) in = c.getPackageManager().getLeanbackLaunchIntentForPackage(ct.pkg);
         if (in == null) return;
         try {

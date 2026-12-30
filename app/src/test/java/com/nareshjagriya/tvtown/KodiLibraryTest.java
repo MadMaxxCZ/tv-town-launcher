@@ -57,31 +57,32 @@ public class KodiLibraryTest {
         assertTrue(got.get(0).playedAt > 0);
     }
 
-    @Test
-    public void picksTheEpisodeAfterTheOneWatched() throws Exception {
-        java.util.List<KodiLibrary.Progress> left = KodiLibrary.parseProgress(new org.json.JSONArray("["
-                + "{\"episodeid\":1,\"season\":1,\"episode\":2},{\"episodeid\":5,\"season\":2,\"episode\":1},{\"episodeid\":3,\"season\":1,\"episode\":4}]"), "episode");
-        assertEquals(3, KodiLibrary.nextAfter(left, 1, 2).id);
-        assertEquals(5, KodiLibrary.nextAfter(left, 1, 4).id);
-        org.junit.Assert.assertNull(KodiLibrary.nextAfter(left, 2, 1));
-    }
-
-    private static KodiLibrary.Progress ep(int show, int season, int episode, long playedAt) {
+    private static KodiLibrary.Progress ep(int episode, boolean seen, long resumeMs, long playedAt) {
         KodiLibrary.Progress p = new KodiLibrary.Progress();
-        p.tvshowid = show;
-        p.season = season;
+        p.season = 1;
         p.episode = episode;
+        p.seen = seen;
+        p.resumeMs = resumeMs;
         p.playedAt = playedAt;
         return p;
     }
 
+    private static final long NOW = 100 * 86_400_000L;
+
     @Test
-    public void anOldHalfEpisodeYouPassedIsDropped() {
-        java.util.List<KodiLibrary.Progress> got = KodiLibrary.current(
-                java.util.Arrays.asList(ep(1, 1, 5, 50), ep(1, 1, 1, 10), ep(2, 1, 2, 5), ep(3, 1, 4, 90)),
-                java.util.Arrays.asList(ep(2, 1, 6, 80), ep(3, 1, 1, 95)));
-        assertEquals(2, got.size());   // show 1: the latest half only; show 2: passed; show 3: rewatching an older one keeps it
-        assertEquals(5, got.get(0).episode);
-        assertEquals(3, got.get(1).tvshowid);
+    public void episodesMarkedByHandCount() {   // E1 played, E2 left half long ago, E3 to E6 only marked watched
+        KodiLibrary.Progress at = KodiLibrary.pick(java.util.Arrays.asList(ep(1, true, 0, 1000), ep(2, false, 500, 2000),
+                ep(3, true, 0, 0), ep(4, true, 0, 0), ep(5, true, 0, 0), ep(6, true, 0, 0), ep(7, false, 0, 0)), NOW);
+        assertEquals(7, at.episode);
+        assertEquals(true, at.next);
+        assertEquals(2000, at.playedAt);
+    }
+
+    @Test
+    public void halfWatchedStaysWhenItIsFurtherOrJustPlayed() {
+        assertEquals(3, KodiLibrary.pick(java.util.Arrays.asList(ep(1, true, 0, 1), ep(2, false, 0, 0), ep(3, false, 500, 5)), NOW).episode);
+        assertEquals(1, KodiLibrary.pick(java.util.Arrays.asList(ep(1, true, 500, NOW - 1000), ep(5, true, 0, 9), ep(6, false, 0, 0)), NOW).episode);
+        org.junit.Assert.assertNull(KodiLibrary.pick(java.util.Arrays.asList(ep(1, false, 0, 0)), NOW));
+        org.junit.Assert.assertNull(KodiLibrary.pick(java.util.Arrays.asList(ep(1, true, 0, 0)), NOW));
     }
 }

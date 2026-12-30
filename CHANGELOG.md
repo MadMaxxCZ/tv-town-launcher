@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.4 (30 December 2026)
+
+### Fixes
+
+- **Kodi, next episode:** counted from the furthest episode watched, those marked watched by hand too; an episode left half-watched earlier no longer comes back.
+- **Kodi cards:** the library's card replaces an older one of the same name; a card that isn't from the library says so, and pressing it opens Kodi.
+
 ## 1.8.3 (27 December 2026)
 
 ### Fixes
